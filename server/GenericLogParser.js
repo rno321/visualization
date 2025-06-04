@@ -216,8 +216,11 @@ class GenericLogParser {
     const stepName = metadata.step_name;
     if (!stepName) return;
 
+    // Generate a more unique step ID using timestamp + random component
+    const uniqueId = `${run.id}-step-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+
     const step = {
-      id: `${run.id}-step-${Date.now()}`,
+      id: uniqueId,
       name: stepName,
       module: logEntry.module || logEntry.component || 'unknown',
       status: 'running',
@@ -285,8 +288,11 @@ class GenericLogParser {
 
     // If no step found, create a generic one
     if (!targetStep) {
+      // Generate a more unique step ID using timestamp + random component
+      const uniqueId = `${run.id}-step-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+      
       targetStep = {
-        id: `${run.id}-step-${Date.now()}`,
+        id: uniqueId,
         name: `${logEntry.module || logEntry.component || 'unknown'} operation`,
         module: logEntry.module || logEntry.component || 'unknown',
         status: 'running',
@@ -411,7 +417,8 @@ class GenericLogParser {
       // Create step nodes
       const uniqueSteps = this.deduplicateSteps(steps);
       uniqueSteps.forEach((step, index) => {
-        const nodeId = `step-${step.id}`;
+        // Ensure unique node ID by combining step ID with event ID and index
+        const nodeId = `step-${step.id}-${eventId}-${index}`;
         const stepNodeConfig = this.schema.node_types?.step || {};
         
         nodes.push({
@@ -440,7 +447,7 @@ class GenericLogParser {
             style: this.getEdgeStyle(step.status)
           });
         } else {
-          const prevNodeId = `step-${uniqueSteps[index - 1].id}`;
+          const prevNodeId = `step-${uniqueSteps[index - 1].id}-${eventId}-${index - 1}`;
           edges.push({
             id: `${prevNodeId}-${nodeId}`,
             source: prevNodeId,
