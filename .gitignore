@@ -51,3 +51,15 @@ next-env.d.ts
 # app/logging_service.py
 # app/main.py
 # app/workflow.py
+logs.txt
+python_app/__init__.py
+python_app/ai_service.py
+python_app/api.py
+python_app/calendly_service.py
+python_app/cli.py
+python_app/config.py
+python_app/diagnostic.py
+python_app/email_service.py
+python_app/logging_service.py
+python_app/main.py
+python_app/workflow.py

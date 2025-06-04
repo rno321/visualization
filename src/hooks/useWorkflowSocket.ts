@@ -27,6 +27,7 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
   const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
   const maxReconnectAttempts = 5;
   const reconnectAttempts = useRef(0);
+  const hasRequestedInitialGraph = useRef(false);
 
   const connect = useCallback(() => {
     if (socket?.connected) return;
@@ -46,6 +47,7 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
       setIsConnected(true);
       setError(null);
       reconnectAttempts.current = 0;
+      hasRequestedInitialGraph.current = false; // Reset on new connection
     });
 
     newSocket.on('disconnect', (reason) => {
@@ -79,6 +81,14 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
       // Update recent logs
       if (data.recentLogs) {
         setRecentLogs(data.recentLogs);
+      }
+
+      // Auto-request graph for the most recent run if we haven't already
+      if (data.recentRuns && data.recentRuns.length > 0 && !hasRequestedInitialGraph.current) {
+        const latestRun = data.recentRuns[0];
+        console.log('🔍 Auto-requesting graph for latest run:', latestRun.id);
+        newSocket.emit('get_run_graph', latestRun.id);
+        hasRequestedInitialGraph.current = true;
       }
     });
 
