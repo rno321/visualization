@@ -47,15 +47,25 @@ const createConnection = (serverUrl: string): Promise<Socket> => {
 
     const newSocket = io(serverUrl, {
       autoConnect: true,
-      reconnection: false,
-      timeout: 10000,
+      reconnection: true,
+      reconnectionAttempts: 3,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
       transports: ['websocket', 'polling'],
+      upgrade: true,
+      rememberUpgrade: true,
+      forceNew: false,
+      multiplex: true,
     });
 
     const connectTimeout = setTimeout(() => {
-      reject(new Error('Connection timeout'));
+      console.error('❌ Connection timeout after 20 seconds');
       newSocket.disconnect();
-    }, 10000);
+      globalIsConnecting = false;
+      globalConnectionPromise = null;
+      reject(new Error('Connection timeout - server may not be running on port 8080'));
+    }, 20000);
 
     newSocket.on('connect', () => {
       clearTimeout(connectTimeout);
@@ -67,10 +77,21 @@ const createConnection = (serverUrl: string): Promise<Socket> => {
 
     newSocket.on('connect_error', (error: any) => {
       clearTimeout(connectTimeout);
-      console.error('❌ Connection failed:', error.message);
+      console.error('❌ Connection failed:', error.message || error.type || 'Unknown error');
       globalIsConnecting = false;
       globalConnectionPromise = null;
-      reject(error);
+      
+      // Provide more specific error messages
+      let errorMessage = 'Failed to connect to workflow server';
+      if (error.message?.includes('ECONNREFUSED') || error.type === 'TransportError') {
+        errorMessage = 'Workflow server is not running on port 8080. Please start the server with: node server/index.js';
+      } else if (error.message?.includes('timeout')) {
+        errorMessage = 'Connection timeout - server is taking too long to respond';
+      } else if (error.message?.includes('websocket')) {
+        errorMessage = 'WebSocket connection failed - trying fallback connection method';
+      }
+      
+      reject(new Error(errorMessage));
     });
 
     newSocket.on('disconnect', (reason: any) => {
@@ -78,6 +99,16 @@ const createConnection = (serverUrl: string): Promise<Socket> => {
       globalSocket = null;
       globalIsConnecting = false;
       globalConnectionPromise = null;
+    });
+
+    // Add additional error handling
+    newSocket.on('error', (error: any) => {
+      console.error('❌ Socket error:', error);
+    });
+
+    // Handle transport errors specifically
+    newSocket.io.on('error', (error: any) => {
+      console.error('❌ Transport error:', error);
     });
   });
 

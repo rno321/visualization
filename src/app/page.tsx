@@ -42,25 +42,41 @@ export default function Home() {
   if (!isConnected || !dashboardData) {
     return (
       <div className={`min-h-screen ${currentTheme.dashboard.background} flex items-center justify-center`}>
-        <div className="text-center max-w-md">
+        <div className="text-center max-w-lg">
           <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-500 mx-auto mb-4"></div>
           <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text} mb-2`}>
             {error ? 'Connection Error' : 'Connecting to Workflow Server...'}
           </h2>
           {error && (
-            <div className="mb-4">
-              <p className="text-red-400 mb-2">{error}</p>
-              <p className="text-sm text-gray-400">
-                Make sure the workflow server is running on port 8080
-              </p>
+            <div className="mb-6">
+              <p className="text-red-400 mb-3">{error}</p>
+              {error.includes('port 8080') && (
+                <div className={`${currentTheme.dashboard.cards.background} rounded-lg p-4 ${currentTheme.dashboard.cards.border} text-left`}>
+                  <h3 className={`font-semibold ${currentTheme.dashboard.cards.text} mb-2`}>To start the server:</h3>
+                  <div className="bg-gray-900 rounded p-3 font-mono text-sm text-green-400">
+                    cd /path/to/your/project<br/>
+                    node server/index.js
+                  </div>
+                  <p className={`text-sm ${currentTheme.dashboard.cards.text} mt-2 opacity-75`}>
+                    The server should start on port 8080 and show "🚀 Workflow Visualization Server running"
+                  </p>
+                </div>
+              )}
             </div>
           )}
-          <button 
-            onClick={refreshDashboard}
-            className={`px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg font-medium`}
-          >
-            {error ? 'Retry Connection' : 'Connecting...'}
-          </button>
+          <div className="space-y-3">
+            <button 
+              onClick={refreshDashboard}
+              className={`px-6 py-3 ${currentTheme.dashboard.header.button} rounded-lg font-medium block w-full`}
+            >
+              {error ? 'Retry Connection' : 'Connecting...'}
+            </button>
+            {error && (
+              <p className="text-sm text-gray-400">
+                Make sure the workflow server is running and accessible
+              </p>
+            )}
+          </div>
         </div>
       </div>
     );

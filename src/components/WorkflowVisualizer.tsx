@@ -257,7 +257,87 @@ const WorkflowVisualizer = memo(function WorkflowVisualizer({
   const processedGraph = useMemo(() => {
     if (!graph) return { nodes: [], edges: [] };
 
-    const flowNodes: Node[] = graph.nodes.map(node => ({
+    // Calculate linear left-to-right layout
+    const calculateLinearLayout = (nodes: any[], edges: any[]) => {
+      // Find the start node
+      const startNode = nodes.find(n => n.type === 'start');
+      if (!startNode) return nodes;
+
+      // Build adjacency map to follow the flow
+      const adjacencyMap = new Map<string, string[]>();
+      const incomingMap = new Map<string, string[]>();
+      
+      edges.forEach(edge => {
+        if (!adjacencyMap.has(edge.source)) {
+          adjacencyMap.set(edge.source, []);
+        }
+        adjacencyMap.get(edge.source)!.push(edge.target);
+        
+        if (!incomingMap.has(edge.target)) {
+          incomingMap.set(edge.target, []);
+        }
+        incomingMap.get(edge.target)!.push(edge.source);
+      });
+
+      // Perform topological sort to determine order
+      const visited = new Set<string>();
+      const orderedNodes: string[] = [];
+      
+      const dfs = (nodeId: string) => {
+        if (visited.has(nodeId)) return;
+        visited.add(nodeId);
+        
+        const neighbors = adjacencyMap.get(nodeId) || [];
+        neighbors.forEach(neighbor => {
+          if (!visited.has(neighbor)) {
+            dfs(neighbor);
+          }
+        });
+        
+        orderedNodes.unshift(nodeId); // Add to front for correct order
+      };
+
+      // Start DFS from the start node
+      dfs(startNode.id);
+      
+      // Add any remaining nodes that weren't reached
+      nodes.forEach(node => {
+        if (!visited.has(node.id)) {
+          orderedNodes.push(node.id);
+        }
+      });
+
+      // Calculate positions with proper spacing
+      const HORIZONTAL_SPACING = 350; // Space between nodes horizontally
+      const VERTICAL_CENTER = 200;    // Vertical center line
+      const VERTICAL_OFFSET = 100;    // Offset for nodes at same level
+      
+      const positionedNodes = new Map<string, { x: number; y: number }>();
+      
+      // Position nodes in linear order
+      orderedNodes.forEach((nodeId, index) => {
+        const x = 50 + (index * HORIZONTAL_SPACING);
+        let y = VERTICAL_CENTER;
+        
+        // Add slight vertical variation for visual interest
+        if (index % 2 === 1) {
+          y += 30; // Slight offset for every other node
+        }
+        
+        positionedNodes.set(nodeId, { x, y });
+      });
+
+      // Update node positions
+      return nodes.map(node => ({
+        ...node,
+        position: positionedNodes.get(node.id) || node.position
+      }));
+    };
+
+    // Apply linear layout
+    const layoutNodes = calculateLinearLayout(graph.nodes, graph.edges);
+
+    const flowNodes: Node[] = layoutNodes.map(node => ({
       id: node.id,
       type: node.type,
       position: node.position,
@@ -276,25 +356,26 @@ const WorkflowVisualizer = memo(function WorkflowVisualizer({
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      type: 'straight', // Try straight edges
-      animated: false, // Remove animation for cleaner look
+      type: 'smoothstep', // Use smoothstep for better linear flow
+      animated: false,
       style: {
-        stroke: themeKey === 'light' ? '#6B7280' : '#9CA3AF', // Gray color for light theme
-        strokeWidth: 2, // Thinner, more subtle
-        strokeDasharray: '0', // Solid line
+        stroke: themeKey === 'light' ? '#6B7280' : '#9CA3AF',
+        strokeWidth: 2,
+        strokeDasharray: '0',
         ...edge.style
       },
       markerEnd: {
         type: 'arrowclosed',
-        color: themeKey === 'light' ? '#6B7280' : '#9CA3AF', // Match edge color
+        color: themeKey === 'light' ? '#6B7280' : '#9CA3AF',
         strokeWidth: 2,
-        width: 12, // Smaller arrow
+        width: 12,
         height: 12,
       },
-      // Remove debug labels for cleaner look
-      label: undefined,
-      labelStyle: undefined,
-      labelBgStyle: undefined
+      // Add smooth curve for better visual flow
+      pathOptions: {
+        offset: 20,
+        borderRadius: 10
+      }
     }));
 
     return { nodes: flowNodes, edges: flowEdges };
