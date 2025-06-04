@@ -16,8 +16,76 @@ interface UseWorkflowSocketReturn {
   refreshDashboard: () => void;
 }
 
+// Module-level singleton to prevent multiple connections during HMR
+let globalSocket: Socket | null = null;
+let globalIsConnecting = false;
+let globalConnectionPromise: Promise<Socket> | null = null;
+
+const createConnection = (serverUrl: string): Promise<Socket> => {
+  // If already connecting, return the existing promise
+  if (globalConnectionPromise) {
+    console.log('🔄 Connection already in progress, reusing...');
+    return globalConnectionPromise;
+  }
+
+  // If already connected, return resolved promise
+  if (globalSocket?.connected) {
+    console.log('✅ Already connected, reusing existing connection');
+    return Promise.resolve(globalSocket);
+  }
+
+  // Create new connection promise
+  console.log('🚀 Creating new connection to workflow server...');
+  globalIsConnecting = true;
+
+  globalConnectionPromise = new Promise((resolve, reject) => {
+    // Clean up any existing socket first
+    if (globalSocket) {
+      globalSocket.disconnect();
+      globalSocket = null;
+    }
+
+    const newSocket = io(serverUrl, {
+      autoConnect: true,
+      reconnection: false,
+      timeout: 10000,
+      transports: ['websocket', 'polling'],
+    });
+
+    const connectTimeout = setTimeout(() => {
+      reject(new Error('Connection timeout'));
+      newSocket.disconnect();
+    }, 10000);
+
+    newSocket.on('connect', () => {
+      clearTimeout(connectTimeout);
+      console.log('✅ Successfully connected to workflow server');
+      globalSocket = newSocket;
+      globalIsConnecting = false;
+      resolve(newSocket);
+    });
+
+    newSocket.on('connect_error', (error: any) => {
+      clearTimeout(connectTimeout);
+      console.error('❌ Connection failed:', error.message);
+      globalIsConnecting = false;
+      globalConnectionPromise = null;
+      reject(error);
+    });
+
+    newSocket.on('disconnect', (reason: any) => {
+      console.log('❌ Disconnected:', reason);
+      globalSocket = null;
+      globalIsConnecting = false;
+      globalConnectionPromise = null;
+    });
+  });
+
+  return globalConnectionPromise;
+};
+
 export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): UseWorkflowSocketReturn {
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(globalSocket);
   const [isConnected, setIsConnected] = useState(false);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [currentGraph, setCurrentGraph] = useState<WorkflowGraph | null>(null);
@@ -26,11 +94,10 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
   
   const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
   const healthCheckIntervalRef = useRef<NodeJS.Timeout>();
-  const maxReconnectAttempts = 5;
-  const reconnectAttempts = useRef(0);
   const hasRequestedInitialGraph = useRef(false);
+  const isInitialized = useRef(false);
 
-  // Health check function to verify server is responsive
+  // Health check function
   const performHealthCheck = useCallback(async () => {
     try {
       const controller = new AbortController();
@@ -47,178 +114,108 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
         throw new Error(`Server responded with status: ${response.status}`);
       }
       
-      const data = await response.json();
-      console.log('✅ Health check passed:', data);
-      
-      // If health check passes but socket isn't connected, try to reconnect
-      if (!socket?.connected) {
-        console.log('Health check passed but socket disconnected, attempting reconnection...');
-        connect();
-      }
-      
       return true;
     } catch (err) {
-      console.error('❌ Health check failed:', err);
+      console.log('❌ Health check failed - server not available');
       setError('Backend server is not responding');
       setIsConnected(false);
-      setDashboardData(null);
       return false;
     }
-  }, [serverUrl, socket]);
+  }, [serverUrl]);
 
-  // Start periodic health checks
-  const startHealthCheck = useCallback(() => {
-    // Clear existing interval
-    if (healthCheckIntervalRef.current) {
-      clearInterval(healthCheckIntervalRef.current);
+  // Connect function
+  const connect = useCallback(async () => {
+    if (isInitialized.current) {
+      console.log('🛑 Already initialized, skipping connection attempt');
+      return;
     }
-    
-    // Perform initial health check
-    performHealthCheck();
-    
-    // Set up periodic health checks every 10 seconds
-    healthCheckIntervalRef.current = setInterval(() => {
-      performHealthCheck();
-    }, 10000);
-  }, [performHealthCheck]);
 
-  const connect = useCallback(() => {
-    if (socket?.connected) return;
-
-    console.log('Connecting to workflow server...');
-    
-    const newSocket = io(serverUrl, {
-      autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: maxReconnectAttempts,
-      reconnectionDelay: 1000,
-      timeout: 5000,
-      forceNew: true, // Force a new connection to clear any stale state
-    });
-
-    newSocket.on('connect', () => {
-      console.log('✅ Connected to workflow server');
-      setIsConnected(true);
+    try {
       setError(null);
-      reconnectAttempts.current = 0;
-      hasRequestedInitialGraph.current = false;
-      
-      // Start health checks once connected
-      startHealthCheck();
-    });
+      const newSocket = await createConnection(serverUrl);
+      setSocket(newSocket);
+      setIsConnected(true);
+      isInitialized.current = true;
 
-    newSocket.on('disconnect', (reason: string) => {
-      console.log('❌ Disconnected from workflow server:', reason);
-      setIsConnected(false);
-      setCurrentGraph(null);
-      
-      // Clear health check interval on disconnect
-      if (healthCheckIntervalRef.current) {
-        clearInterval(healthCheckIntervalRef.current);
-      }
-      
-      if (reason === 'io server disconnect' || reason === 'transport close') {
-        // Server initiated disconnect or transport error
-        setError('Connection to workflow server lost');
-        reconnectAttempts.current++;
+      // Set up event listeners
+      newSocket.on('disconnect', (reason: string) => {
+        console.log('❌ Socket disconnected:', reason);
+        setIsConnected(false);
+        setCurrentGraph(null);
+        isInitialized.current = false;
         
-        if (reconnectAttempts.current < maxReconnectAttempts) {
-          const delay = Math.min(2000 * reconnectAttempts.current, 10000);
-          console.log(`Attempting reconnection in ${delay}ms (attempt ${reconnectAttempts.current}/${maxReconnectAttempts})`);
-          
-          reconnectTimeoutRef.current = setTimeout(() => {
-            connect();
-          }, delay);
-        } else {
-          setError('Unable to connect to workflow server after multiple attempts. Please check if the server is running.');
+        if (healthCheckIntervalRef.current) {
+          clearInterval(healthCheckIntervalRef.current);
         }
-      }
-    });
+      });
 
-    newSocket.on('connect_error', (error: Error) => {
-      console.error('Connection error:', error);
+      newSocket.on('dashboard_data', (data: DashboardData) => {
+        console.log('📊 Dashboard data received');
+        setDashboardData(data);
+        setError(null);
+        
+        if (data.recentLogs) {
+          setRecentLogs(data.recentLogs);
+        }
+
+        if (data.recentRuns && data.recentRuns.length > 0 && !hasRequestedInitialGraph.current) {
+          const latestRun = data.recentRuns[0];
+          console.log('🔍 Auto-requesting graph for latest run:', latestRun.id);
+          newSocket.emit('get_run_graph', latestRun.id);
+          hasRequestedInitialGraph.current = true;
+        }
+      });
+
+      newSocket.on('new_log', (logEntry: LogEntry) => {
+        setRecentLogs((prev: LogEntry[]) => [logEntry, ...prev.slice(0, 49)]);
+      });
+
+      newSocket.on('run_updated', (run: WorkflowRun) => {
+        setDashboardData((prev: DashboardData | null) => {
+          if (!prev) return null;
+          return {
+            ...prev,
+            currentRun: run.status === 'running' ? run : prev.currentRun,
+            recentRuns: prev.recentRuns.map((r: WorkflowRun) => r.id === run.id ? run : r)
+          };
+        });
+      });
+
+      newSocket.on('graph_updated', ({ runId, graph }: { runId: string, graph: WorkflowGraph }) => {
+        console.log('📈 Graph updated for run:', runId);
+        setCurrentGraph(graph);
+      });
+
+      newSocket.on('run_graph', ({ runId, graph }: { runId: string, graph: WorkflowGraph }) => {
+        console.log('📈 Run graph received:', runId);
+        setCurrentGraph(graph);
+      });
+
+      newSocket.on('run_details', ({ runId, run }: { runId: string, run: WorkflowRun }) => {
+        console.log('📋 Run details received:', runId);
+        setDashboardData((prev: DashboardData | null) => {
+          if (!prev) return null;
+          return {
+            ...prev,
+            recentRuns: prev.recentRuns.map((r: WorkflowRun) => r.id === runId ? run : r)
+          };
+        });
+      });
+
+      // Start health checks
+      healthCheckIntervalRef.current = setInterval(performHealthCheck, 30000);
+
+    } catch (error) {
+      console.error('❌ Failed to connect:', error);
       setError('Failed to connect to workflow server. Please check if the server is running on port 8080.');
       setIsConnected(false);
-      setDashboardData(null);
-      setCurrentGraph(null);
-      
-      // Increment reconnect attempts on connection error
-      reconnectAttempts.current++;
-      
-      if (reconnectAttempts.current >= maxReconnectAttempts) {
-        setError('Unable to connect to workflow server. Please verify the server is running and accessible.');
-      }
-    });
-
-    // Dashboard data updates
-    newSocket.on('dashboard_data', (data: DashboardData) => {
-      console.log('📊 Dashboard data received:', data);
-      setDashboardData(data);
-      setError(null); // Clear any previous errors when we receive data
-      
-      // Update recent logs
-      if (data.recentLogs) {
-        setRecentLogs(data.recentLogs);
-      }
-
-      // Auto-request graph for the most recent run if we haven't already
-      if (data.recentRuns && data.recentRuns.length > 0 && !hasRequestedInitialGraph.current) {
-        const latestRun = data.recentRuns[0];
-        console.log('🔍 Auto-requesting graph for latest run:', latestRun.id);
-        newSocket.emit('get_run_graph', latestRun.id);
-        hasRequestedInitialGraph.current = true;
-      }
-    });
-
-    // Real-time log updates
-    newSocket.on('new_log', (logEntry: LogEntry) => {
-      console.log('📝 New log:', logEntry);
-      setRecentLogs((prev: LogEntry[]) => [logEntry, ...prev.slice(0, 49)]); // Keep last 50 logs
-    });
-
-    // Workflow run updates
-    newSocket.on('run_updated', (run: WorkflowRun) => {
-      console.log('🔄 Run updated:', run.id);
-      setDashboardData((prev: DashboardData | null) => {
-        if (!prev) return null;
-        
-        return {
-          ...prev,
-          currentRun: run.status === 'running' ? run : prev.currentRun,
-          recentRuns: prev.recentRuns.map((r: WorkflowRun) => r.id === run.id ? run : r)
-        };
-      });
-    });
-
-    // Graph updates
-    newSocket.on('graph_updated', ({ runId, graph }: { runId: string, graph: WorkflowGraph }) => {
-      console.log('📈 Graph updated for run:', runId);
-      setCurrentGraph(graph);
-    });
-
-    // Run graph response
-    newSocket.on('run_graph', ({ runId, graph }: { runId: string, graph: WorkflowGraph }) => {
-      console.log('📈 Run graph received:', runId);
-      setCurrentGraph(graph);
-    });
-
-    // Run details response
-    newSocket.on('run_details', ({ runId, run }: { runId: string, run: WorkflowRun }) => {
-      console.log('📋 Run details received:', runId);
-      setDashboardData((prev: DashboardData | null) => {
-        if (!prev) return null;
-        
-        return {
-          ...prev,
-          recentRuns: prev.recentRuns.map((r: WorkflowRun) => r.id === runId ? run : r)
-        };
-      });
-    });
-
-    setSocket(newSocket);
-  }, [serverUrl, startHealthCheck]);
+      isInitialized.current = false;
+    }
+  }, [serverUrl, performHealthCheck]);
 
   const disconnect = useCallback(() => {
+    console.log('🔌 Disconnecting...');
+    
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
     }
@@ -227,15 +224,18 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
       clearInterval(healthCheckIntervalRef.current);
     }
     
-    if (socket) {
-      socket.disconnect();
-      setSocket(null);
+    if (globalSocket) {
+      globalSocket.disconnect();
+      globalSocket = null;
     }
     
+    setSocket(null);
     setIsConnected(false);
     setDashboardData(null);
     setCurrentGraph(null);
-  }, [socket]);
+    isInitialized.current = false;
+    globalConnectionPromise = null;
+  }, []);
 
   const requestRunGraph = useCallback((runId: string) => {
     if (socket?.connected) {
@@ -262,30 +262,28 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
     } else {
       console.log('🔄 Not connected, attempting to reconnect...');
       setError(null);
-      reconnectAttempts.current = 0; // Reset attempts for manual refresh
+      isInitialized.current = false; // Reset initialization flag
       connect();
     }
   }, [socket, connect]);
 
-  // Initialize connection
+  // Initialize connection only once
   useEffect(() => {
-    connect();
-    
-    return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
-      if (healthCheckIntervalRef.current) {
-        clearInterval(healthCheckIntervalRef.current);
-      }
-      if (socket) {
-        socket.disconnect();
-      }
-    };
-  }, []);
+    // If we already have a global socket that's connected, use it
+    if (globalSocket?.connected && !isInitialized.current) {
+      console.log('🔄 Reusing existing global connection');
+      setSocket(globalSocket);
+      setIsConnected(true);
+      isInitialized.current = true;
+      return;
+    }
 
-  // Cleanup on unmount
-  useEffect(() => {
+    // Otherwise, create new connection
+    if (!isInitialized.current) {
+      connect();
+    }
+
+    // Cleanup function
     return () => {
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
@@ -293,8 +291,13 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
       if (healthCheckIntervalRef.current) {
         clearInterval(healthCheckIntervalRef.current);
       }
+      // Don't disconnect global socket on component unmount during development
+      // Only clean up local state
+      setSocket(null);
+      setIsConnected(false);
+      isInitialized.current = false;
     };
-  }, []);
+  }, []); // Empty dependency array - run only once
 
   return {
     socket,
