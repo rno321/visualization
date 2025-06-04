@@ -2,7 +2,12 @@
 
 import React, { useState } from 'react';
 import WorkflowVisualizer from '../components/WorkflowVisualizer';
+import ThemeSelector from '../components/ThemeSelector';
 import { WorkflowGraph } from '../types/workflow';
+import { themes, CURRENT_THEME } from '../types/themes';
+
+// Get current theme
+const currentTheme = themes[CURRENT_THEME];
 
 // Mock data for testing
 const mockGraph: WorkflowGraph = {
@@ -144,6 +149,12 @@ export default function Home() {
     setSelectedNodeData(nodeData);
   };
 
+  const handleThemeChange = (themeKey: string) => {
+    // Note: To actually change the theme, you would need to update the CURRENT_THEME
+    // in the themes.ts file or implement a global theme context
+    console.log('Selected theme:', themeKey);
+  };
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'success': return '✅';
@@ -154,23 +165,24 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950">
+    <div className={`min-h-screen ${currentTheme.dashboard.background}`}>
       {/* Header */}
-      <div className="bg-gray-900 shadow-xl border-b border-gray-700">
+      <div className={`${currentTheme.dashboard.header.background} shadow-xl ${currentTheme.dashboard.header.border}`}>
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+              <h1 className={`text-2xl font-bold ${currentTheme.dashboard.header.title} flex items-center gap-3`}>
                 🚀 <span className="bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">Workflow Visualization Dashboard</span>
               </h1>
-              <p className="text-gray-300 mt-1">Calendly Event Processing Pipeline</p>
+              <p className={`${currentTheme.dashboard.header.subtitle} mt-1`}>Calendly Event Processing Pipeline</p>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                <span className="text-sm text-emerald-300 font-medium">Connected</span>
+                <span className={`w-2 h-2 ${currentTheme.dashboard.header.connectionDot} rounded-full`}></span>
+                <span className={`text-sm ${currentTheme.dashboard.header.connectionText} font-medium`}>Connected</span>
               </div>
-              <button className="flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-purple-500 text-white rounded-lg hover:from-cyan-600 hover:to-purple-600 font-medium shadow-lg shadow-cyan-500/20 transition-all">
+              <ThemeSelector onThemeChange={handleThemeChange} />
+              <button className={`flex items-center space-x-2 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg ${currentTheme.dashboard.header.buttonHover} font-medium shadow-lg shadow-cyan-500/20 transition-all`}>
                 <span>🔄</span>
                 <span>Refresh</span>
               </button>
@@ -182,44 +194,44 @@ export default function Home() {
       {/* Service Status Cards */}
       <div className="px-6 py-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
+          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🖥️</span>
-                <span className="font-semibold text-white">Backend</span>
+                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Backend</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
             <p className="text-sm text-emerald-300 mt-1 font-medium">Connected</p>
           </div>
 
-          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
+          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📅</span>
-                <span className="font-semibold text-white">Calendly</span>
+                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Calendly</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
             <p className="text-sm text-emerald-300 mt-1 font-medium">Healthy</p>
           </div>
 
-          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-amber-400/20 hover:shadow-lg transition-all">
+          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 hover:shadow-amber-400/20 hover:shadow-lg transition-all`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🧠</span>
-                <span className="font-semibold text-white">AI Service</span>
+                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>AI Service</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-amber-400 shadow-lg shadow-amber-400/50"></div>
             </div>
             <p className="text-sm text-amber-300 mt-1 font-medium">Warning</p>
           </div>
 
-          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
+          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📧</span>
-                <span className="font-semibold text-white">Email</span>
+                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Email</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
@@ -230,9 +242,9 @@ export default function Home() {
 
       {/* Main Content */}
       <div className="px-6">
-        <div className="bg-white rounded-lg shadow-lg border">
-          <div className="border-b border-gray-200">
-            <nav className="flex space-x-8 px-6">
+        <div className={`${currentTheme.dashboard.cards.background} rounded-lg ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border}`}>
+          <div className={`${currentTheme.dashboard.tabs.border}`}>
+            <nav className={`flex space-x-8 px-6 ${currentTheme.dashboard.tabs.background}`}>
               {[
                 { id: 'live', name: 'Live Workflow', icon: '📊' },
                 { id: 'executions', name: 'Executions', icon: '📋' },
@@ -243,8 +255,8 @@ export default function Home() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-semibold text-sm ${
                     activeTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-700 hover:text-gray-900 hover:border-gray-300'
+                      ? currentTheme.dashboard.tabs.activeTab
+                      : currentTheme.dashboard.tabs.inactiveTab
                   }`}
                 >
                   <span>{tab.icon}</span>
@@ -259,13 +271,13 @@ export default function Home() {
             {activeTab === 'live' && (
               <div>
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-bold text-gray-900">Live Workflow Visualization</h2>
-                  <div className="text-sm text-gray-800 font-medium">
+                  <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text}`}>Live Workflow Visualization</h2>
+                  <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>
                     3 total runs • 2 successful
                   </div>
                 </div>
                 
-                <div className="bg-gray-100 rounded-lg border" style={{ height: '600px' }}>
+                <div className={`${currentTheme.dashboard.tabs.content} rounded-lg border`} style={{ height: '600px' }}>
                   <WorkflowVisualizer
                     graph={mockGraph}
                     selectedNode={selectedNode}
@@ -274,16 +286,16 @@ export default function Home() {
                 </div>
 
                 {selectedNodeData && (
-                  <div className="mt-6 bg-white border-2 border-blue-200 rounded-lg p-4">
-                    <h3 className="font-bold mb-2 text-gray-900">Node Details</h3>
+                  <div className={`mt-6 ${currentTheme.dashboard.cards.background} border-2 border-blue-200 rounded-lg p-4`}>
+                    <h3 className={`font-bold mb-2 ${currentTheme.dashboard.cards.text}`}>Node Details</h3>
                     <div className="space-y-2">
-                      <div className="text-gray-800"><strong>Name:</strong> {selectedNodeData.label}</div>
-                      <div className="text-gray-800"><strong>Status:</strong> {selectedNodeData.status}</div>
+                      <div className={currentTheme.dashboard.cards.text}><strong>Name:</strong> {selectedNodeData.label}</div>
+                      <div className={currentTheme.dashboard.cards.text}><strong>Status:</strong> {selectedNodeData.status}</div>
                       {selectedNodeData.duration && (
-                        <div className="text-gray-800"><strong>Duration:</strong> {selectedNodeData.duration}s</div>
+                        <div className={currentTheme.dashboard.cards.text}><strong>Duration:</strong> {selectedNodeData.duration}s</div>
                       )}
                       {selectedNodeData.module && (
-                        <div className="text-gray-800"><strong>Module:</strong> {selectedNodeData.module}</div>
+                        <div className={currentTheme.dashboard.cards.text}><strong>Module:</strong> {selectedNodeData.module}</div>
                       )}
                     </div>
                   </div>
@@ -293,47 +305,47 @@ export default function Home() {
 
             {activeTab === 'executions' && (
               <div>
-                <h2 className="text-xl font-bold mb-6 text-gray-900">Workflow Executions</h2>
+                <h2 className={`text-xl font-bold mb-6 ${currentTheme.dashboard.cards.text}`}>Workflow Executions</h2>
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-300">
-                    <thead className="bg-gray-100">
+                    <thead className={currentTheme.dashboard.tabs.background}>
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Run ID
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Status
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Start Time
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Duration
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Steps
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className={`${currentTheme.dashboard.cards.background} divide-y divide-gray-200`}>
                       {mockExecutions.map((execution) => (
-                        <tr key={execution.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
+                        <tr key={execution.id} className={currentTheme.dashboard.cards.hover}>
+                          <td className={`px-6 py-4 whitespace-nowrap text-sm font-semibold ${currentTheme.dashboard.cards.text}`}>
                             {execution.id}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center space-x-2">
                               <span>{getStatusIcon(execution.status)}</span>
-                              <span className="text-sm text-gray-900 capitalize font-medium">{execution.status}</span>
+                              <span className={`text-sm ${currentTheme.dashboard.cards.text} capitalize font-medium`}>{execution.status}</span>
                             </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
+                          <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
                             {new Date(execution.startTime).toLocaleString()}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
+                          <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
                             {execution.duration.toFixed(2)}s
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
+                          <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
                             {execution.steps}
                           </td>
                         </tr>
@@ -346,7 +358,7 @@ export default function Home() {
 
             {activeTab === 'logs' && (
               <div>
-                <h2 className="text-xl font-bold mb-6 text-gray-900">Live Logs</h2>
+                <h2 className={`text-xl font-bold mb-6 ${currentTheme.dashboard.cards.text}`}>Live Logs</h2>
                 <div className="bg-gray-900 rounded-lg p-4 h-96 overflow-y-auto border">
                   <div className="font-mono text-sm">
                     {mockLogs.map((log, index) => (
@@ -376,24 +388,24 @@ export default function Home() {
 
       {/* Stats Summary */}
       <div className="px-6 py-6">
-        <div className="bg-white rounded-lg shadow-lg border p-6">
-          <h3 className="text-lg font-bold mb-4 text-gray-900">Statistics</h3>
+        <div className={`${currentTheme.dashboard.cards.background} rounded-lg ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-6`}>
+          <h3 className={`text-lg font-bold mb-4 ${currentTheme.dashboard.cards.text}`}>Statistics</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="text-center">
               <div className="text-3xl font-bold text-blue-600">3</div>
-              <div className="text-sm text-gray-800 font-medium">Total Runs</div>
+              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Total Runs</div>
             </div>
             <div className="text-center">
               <div className="text-3xl font-bold text-green-600">2</div>
-              <div className="text-sm text-gray-800 font-medium">Successful</div>
+              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Successful</div>
             </div>
             <div className="text-center">
               <div className="text-3xl font-bold text-red-600">1</div>
-              <div className="text-sm text-gray-800 font-medium">Failed</div>
+              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Failed</div>
             </div>
             <div className="text-center">
               <div className="text-3xl font-bold text-purple-600">4.03s</div>
-              <div className="text-sm text-gray-800 font-medium">Avg Duration</div>
+              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Avg Duration</div>
             </div>
           </div>
         </div>

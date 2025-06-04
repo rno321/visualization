@@ -18,6 +18,10 @@ import {
 import '@xyflow/react/dist/style.css';
 import { WorkflowGraph, FlowNode, FlowEdge, WorkflowStep, LogEntry } from '../types/workflow';
 import { Play, Pause, Clock, AlertTriangle, CheckCircle2, Circle, Eye } from 'lucide-react';
+import { themes, CURRENT_THEME } from '../types/themes';
+
+// Get current theme
+const currentTheme = themes[CURRENT_THEME];
 
 // Custom Node Components
 const StepNode = ({ data }: { data: any }) => {
@@ -39,15 +43,15 @@ const StepNode = ({ data }: { data: any }) => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'success':
-        return 'border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/20';
+        return currentTheme.workflow.nodes.success;
       case 'error':
-        return 'border-red-400 bg-gray-900 shadow-lg shadow-red-400/20';
+        return currentTheme.workflow.nodes.error;
       case 'warning':
-        return 'border-amber-400 bg-gray-900 shadow-lg shadow-amber-400/20';
+        return currentTheme.workflow.nodes.warning;
       case 'running':
-        return 'border-cyan-400 bg-gray-900 shadow-xl shadow-cyan-400/30 animate-pulse';
+        return currentTheme.workflow.nodes.running;
       default:
-        return 'border-gray-600 bg-gray-900 shadow-lg';
+        return currentTheme.workflow.nodes.default;
     }
   };
 
@@ -55,14 +59,14 @@ const StepNode = ({ data }: { data: any }) => {
     <div className={`px-4 py-3 rounded-xl border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px] backdrop-blur-sm`}>
       <div className="flex items-center gap-2 mb-2">
         {getStatusIcon(data.status)}
-        <span className="font-semibold text-sm text-white">{data.label}</span>
+        <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
       </div>
       
       <div className="text-xs space-y-1">
         <div className="flex items-center gap-2">
           <span className="bg-gradient-to-r from-violet-500 to-purple-500 text-white px-2 py-1 rounded-lg text-xs font-medium">{data.module}</span>
           {data.duration && (
-            <span className="flex items-center gap-1 text-cyan-300 font-bold">
+            <span className={`flex items-center gap-1 ${currentTheme.workflow.text.accent} font-bold`}>
               <Clock className="w-3 h-3" />
               {data.duration.toFixed(2)}s
             </span>
@@ -70,13 +74,13 @@ const StepNode = ({ data }: { data: any }) => {
         </div>
         
         {data.eventId && (
-          <div className="text-xs text-blue-300 font-mono font-medium">
+          <div className={`text-xs ${currentTheme.workflow.text.accent} font-mono font-medium`}>
             Event: {data.eventId.slice(0, 8)}...
           </div>
         )}
         
         {data.logs && data.logs.length > 0 && (
-          <div className="flex items-center gap-1 text-xs text-gray-300">
+          <div className={`flex items-center gap-1 text-xs ${currentTheme.workflow.text.secondary}`}>
             <Eye className="w-3 h-3" />
             {data.logs.length} logs
           </div>
@@ -88,13 +92,13 @@ const StepNode = ({ data }: { data: any }) => {
 
 const EventNode = ({ data }: { data: any }) => {
   return (
-    <div className="px-4 py-3 rounded-lg border-2 border-purple-500 bg-purple-50 min-w-[150px]">
+    <div className={`px-4 py-3 rounded-lg border-2 border-purple-500 ${currentTheme.workflow.nodes.default} min-w-[150px]`}>
       <div className="flex items-center gap-2 mb-2">
         <Circle className="w-4 h-4 text-purple-500" />
-        <span className="font-medium text-sm">{data.label}</span>
+        <span className={`font-medium text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
       </div>
       {data.eventId && (
-        <div className="text-xs text-purple-600 font-mono">
+        <div className={`text-xs ${currentTheme.workflow.text.accent} font-mono`}>
           {data.eventId.slice(0, 8)}...
         </div>
       )}
@@ -104,10 +108,10 @@ const EventNode = ({ data }: { data: any }) => {
 
 const StartNode = ({ data }: { data: any }) => {
   return (
-    <div className="px-4 py-2 rounded-full border-2 border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/30">
+    <div className={`px-4 py-2 rounded-full border-2 ${currentTheme.workflow.nodes.success}`}>
       <div className="flex items-center gap-2">
         <Play className="w-4 h-4 text-emerald-400" />
-        <span className="font-semibold text-sm text-white">{data.label}</span>
+        <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
       </div>
     </div>
   );
@@ -128,11 +132,11 @@ const EndNode = ({ data }: { data: any }) => {
   const getEndColor = () => {
     switch (data.status) {
       case 'success':
-        return 'border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/30';
+        return currentTheme.workflow.nodes.success;
       case 'error':
-        return 'border-red-400 bg-gray-900 shadow-lg shadow-red-400/30';
+        return currentTheme.workflow.nodes.error;
       default:
-        return 'border-gray-600 bg-gray-900 shadow-lg';
+        return currentTheme.workflow.nodes.default;
     }
   };
 
@@ -140,7 +144,7 @@ const EndNode = ({ data }: { data: any }) => {
     <div className={`px-4 py-2 rounded-full border-2 ${getEndColor()}`}>
       <div className="flex items-center gap-2">
         {getEndIcon()}
-        <span className="font-semibold text-sm text-white">{data.label}</span>
+        <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
       </div>
     </div>
   );
@@ -251,10 +255,10 @@ export default function WorkflowVisualizer({
         fitView
         fitViewOptions={fitViewOptions}
         attributionPosition="bottom-left"
-        className="bg-gray-950"
+        className={currentTheme.workflow.background}
       >
         <Background 
-          color="#374151" 
+          color={currentTheme.workflow.gridColor} 
           gap={20} 
           size={1}
           className="opacity-50"
@@ -262,35 +266,35 @@ export default function WorkflowVisualizer({
         
         <Controls 
           position="top-left"
-          className="bg-gray-900 border-2 border-gray-700 rounded-lg shadow-lg shadow-cyan-500/20"
+          className={`${currentTheme.workflow.controls.background} ${currentTheme.workflow.controls.border} ${currentTheme.workflow.controls.shadow} rounded-lg`}
         />
         
         <MiniMap 
           nodeColor={miniMapNodeColor}
           position="bottom-right"
-          className="bg-gray-900 border-2 border-gray-700 rounded-lg shadow-lg shadow-cyan-500/20"
+          className={`${currentTheme.workflow.controls.background} ${currentTheme.workflow.controls.border} ${currentTheme.workflow.controls.shadow} rounded-lg`}
           pannable
           zoomable
         />
 
-        <Panel position="top-right" className="bg-gray-900 p-4 rounded-lg shadow-xl border-2 border-gray-700 backdrop-blur-sm">
+        <Panel position="top-right" className={`${currentTheme.workflow.panel.background} p-4 rounded-lg shadow-xl ${currentTheme.workflow.panel.border} backdrop-blur-sm`}>
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <h3 className={`text-sm font-bold ${currentTheme.workflow.text.primary} flex items-center gap-2`}>
               <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
               Workflow Status
             </h3>
             {graph?.run && (
               <div className="space-y-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-300 font-medium">Run:</span>
-                  <span className="font-mono text-cyan-300 bg-gray-800 px-2 py-1 rounded">{graph.run.id.slice(0, 12)}...</span>
+                  <span className={`${currentTheme.workflow.text.secondary} font-medium`}>Run:</span>
+                  <span className={`font-mono ${currentTheme.workflow.text.accent} bg-gray-800 px-2 py-1 rounded`}>{graph.run.id.slice(0, 12)}...</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-300 font-medium">Type:</span>
+                  <span className={`${currentTheme.workflow.text.secondary} font-medium`}>Type:</span>
                   <span className="bg-gradient-to-r from-violet-500 to-purple-500 text-white px-2 py-1 rounded text-xs font-medium">{graph.run.type}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-300 font-medium">Status:</span>
+                  <span className={`${currentTheme.workflow.text.secondary} font-medium`}>Status:</span>
                   <span className={`px-2 py-1 rounded text-xs font-medium ${
                     graph.run.status === 'success' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
                     graph.run.status === 'error' ? 'bg-red-500/20 text-red-300 border border-red-500/30' :
@@ -302,7 +306,7 @@ export default function WorkflowVisualizer({
                 {graph.run.duration && (
                   <div className="flex items-center gap-2">
                     <Clock className="w-3 h-3 text-cyan-400" />
-                    <span className="text-cyan-300 font-bold">{graph.run.duration.toFixed(2)}s</span>
+                    <span className={`${currentTheme.workflow.text.accent} font-bold`}>{graph.run.duration.toFixed(2)}s</span>
                   </div>
                 )}
               </div>
