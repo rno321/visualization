@@ -169,9 +169,14 @@ export function useWorkflowSocket(serverUrl: string = 'http://localhost:8080'): 
     connect();
     
     return () => {
-      disconnect();
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (socket) {
+        socket.disconnect();
+      }
     };
-  }, [connect, disconnect]);
+  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
