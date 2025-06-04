@@ -1,7 +1,39 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { LogEntry, WorkflowRun, DashboardData } from '@/lib/logParser';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+
+interface LogEntry {
+  timestamp: string;
+  timestampIso: string;
+  runId?: string;
+  stepNumber?: string;
+  module: string;
+  level: string;
+  message: string;
+  metadata?: any;
+}
+
+interface WorkflowRun {
+  id: string;
+  type: string;
+  status: 'running' | 'success' | 'error' | 'warning';
+  startTime: string;
+  endTime?: string;
+  duration?: number;
+  steps: any;
+  events: LogEntry[];
+  metadata: any;
+}
+
+interface DashboardData {
+  totalRuns: number;
+  successfulRuns: number;
+  failedRuns: number;
+  runningRuns: number;
+  averageDuration: number;
+  recentActivity: LogEntry[];
+  serviceHealth: Record<string, any>;
+}
 
 interface StreamEvent {
   type: 'dashboard_data' | 'logs_batch' | 'runs_batch' | 'error';
@@ -22,16 +54,16 @@ export default function GrafanaStreamDashboard({
   const [isStreaming, setIsStreaming] = useState(false);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [recentLogs, setRecentLogs] = useState<LogEntry[]>([]);
-  const [workflowRuns, setWorkflowRuns] = useState<Map<string, WorkflowRun>>(new Map());
+  const [workflowRuns, setWorkflowRuns] = useState<WorkflowRun[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'error'>('disconnected');
-  const [logs, setLogs] = useState<any[]>([]);
   
   const eventSourceRef = useRef<EventSource | null>(null);
   const [customQuery, setCustomQuery] = useState(grafanaQuery);
+  const [discoveryData, setDiscoveryData] = useState<any>(null);
+  const [isDiscovering, setIsDiscovering] = useState(false);
 
-  // Start streaming from Grafana
-  const startStreaming = () => {
+  const startStreaming = useCallback(() => {
     if (isStreaming) return;
     
     setIsStreaming(true);
@@ -65,9 +97,8 @@ export default function GrafanaStreamDashboard({
       setError('Stream connection failed');
       stopStreaming();
     };
-  };
+  }, [customQuery, batchSize, isStreaming]);
 
-  // Stop streaming
   const stopStreaming = () => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -77,35 +108,39 @@ export default function GrafanaStreamDashboard({
     setConnectionStatus('disconnected');
   };
 
-  // Handle incoming stream events
   const handleStreamEvent = (event: StreamEvent) => {
     switch (event.type) {
       case 'dashboard_data':
         setDashboardData(event.data);
+        setError(null);
         break;
         
       case 'logs_batch':
-        setLogs(prev => {
+        setRecentLogs(prev => {
           const newLogs = [...prev, ...event.data];
-          return newLogs.slice(-50);
+          return newLogs.slice(-100);
         });
+        setError(null);
         break;
         
       case 'runs_batch':
         setWorkflowRuns(prev => {
-          const newMap = new Map(prev);
+          const runsMap = new Map(prev.map(run => [run.id, run]));
           event.data.forEach((runData: any) => {
             if (runData.run) {
-              newMap.set(runData.runId, runData.run);
+              runsMap.set(runData.runId, runData.run);
             }
           });
-          return newMap;
+          return Array.from(runsMap.values());
         });
+        setError(null);
         break;
         
       case 'error':
-        setError(event.data.message);
-        setConnectionStatus('error');
+        if (event.data.message && !event.data.message.includes('no data')) {
+          setError(event.data.message);
+          setConnectionStatus('error');
+        }
         break;
         
       default:
@@ -113,7 +148,6 @@ export default function GrafanaStreamDashboard({
     }
   };
 
-  // Query historical data
   const queryHistoricalData = async () => {
     try {
       setError(null);
@@ -123,7 +157,7 @@ export default function GrafanaStreamDashboard({
         body: JSON.stringify({
           query: customQuery,
           processLogs: true,
-          startTime: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // Last 24 hours
+          startTime: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           endTime: new Date().toISOString()
         })
       });
@@ -134,15 +168,9 @@ export default function GrafanaStreamDashboard({
       
       const data = await response.json();
       
-      // Update state with historical data
       setDashboardData(data.dashboard);
       setRecentLogs(data.logs.slice(-100));
-      
-      const runsMap = new Map();
-      data.runs.forEach((run: any) => {
-        runsMap.set(run.id, run);
-      });
-      setWorkflowRuns(runsMap);
+      setWorkflowRuns(data.runs || []);
       
       console.log(`📚 Loaded ${data.totalLogs} historical logs, ${data.processedLogs} processed`);
       
@@ -151,23 +179,30 @@ export default function GrafanaStreamDashboard({
     }
   };
 
-  // Auto-start streaming
+  const discoverData = async () => {
+    setIsDiscovering(true);
+    setDiscoveryData(null);
+    
+    try {
+      const response = await fetch('/api/grafana/query?discover=true');
+      const data = await response.json();
+      setDiscoveryData(data);
+    } catch (error) {
+      console.error('Discovery failed:', error);
+      setError('Discovery failed: ' + (error instanceof Error ? error.message : 'Unknown error'));
+    } finally {
+      setIsDiscovering(false);
+    }
+  };
+
   useEffect(() => {
-    if (autoStart) {
+    if (autoStart && !isStreaming) {
       startStreaming();
     }
-    
     return () => {
       stopStreaming();
     };
   }, [autoStart]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      stopStreaming();
-    };
-  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -185,6 +220,32 @@ export default function GrafanaStreamDashboard({
       case 'error': return '🔴';
       default: return '⚪';
     }
+  };
+
+  const getLogStyle = (level: string) => {
+    if (level === 'ERROR') return 'bg-red-50 border-l-4 border-red-500';
+    if (level === 'WARNING') return 'bg-yellow-50 border-l-4 border-yellow-500';
+    return 'bg-gray-50 border-l-4 border-gray-300';
+  };
+
+  const getLevelStyle = (level: string) => {
+    if (level === 'ERROR') return 'bg-red-100 text-red-800';
+    if (level === 'WARNING') return 'bg-yellow-100 text-yellow-800';
+    return 'bg-blue-100 text-blue-800';
+  };
+
+  const getRunStyle = (status: string) => {
+    if (status === 'success') return 'bg-green-50 border-green-500';
+    if (status === 'error') return 'bg-red-50 border-red-500';
+    if (status === 'running') return 'bg-blue-50 border-blue-500';
+    return 'bg-gray-50 border-gray-300';
+  };
+
+  const getRunIcon = (status: string) => {
+    if (status === 'success') return '✅';
+    if (status === 'error') return '❌';
+    if (status === 'running') return '🔄';
+    return '⏳';
   };
 
   return (
@@ -230,6 +291,13 @@ export default function GrafanaStreamDashboard({
           >
             📚 Load Historical
           </button>
+          <button
+            onClick={discoverData}
+            disabled={isDiscovering}
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+          >
+            {isDiscovering ? 'Discovering...' : 'Discover Data'}
+          </button>
         </div>
         
         {error && (
@@ -238,6 +306,51 @@ export default function GrafanaStreamDashboard({
           </div>
         )}
       </div>
+
+      {/* Discovery Results */}
+      {discoveryData && (
+        <div className="bg-white p-4 rounded-lg shadow">
+          <h3 className="text-lg font-semibold mb-3">Discovery Results</h3>
+          <div className="space-y-2">
+            {discoveryData.discovery?.map((result: any, index: number) => (
+              <div key={index} className={`p-3 rounded border ${
+                result.success 
+                  ? result.logCount > 0 
+                    ? 'border-green-200 bg-green-50' 
+                    : 'border-yellow-200 bg-yellow-50'
+                  : 'border-red-200 bg-red-50'
+              }`}>
+                <div className="flex justify-between items-center mb-2">
+                  <code className="font-mono text-sm">{result.query}</code>
+                  <span className={`text-sm font-medium ${
+                    result.success 
+                      ? result.logCount > 0 ? 'text-green-600' : 'text-yellow-600'
+                      : 'text-red-600'
+                  }`}>
+                    {result.success 
+                      ? `${result.logCount} logs found`
+                      : 'Failed'
+                    }
+                  </span>
+                </div>
+                {result.success && result.sampleLogs?.length > 0 && (
+                  <div className="mt-2">
+                    <p className="text-xs text-gray-600 mb-1">Sample logs:</p>
+                    {result.sampleLogs.map((log: string, i: number) => (
+                      <div key={i} className="text-xs font-mono bg-white p-1 border rounded mb-1">
+                        {log.length > 100 ? log.substring(0, 100) + '...' : log}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {!result.success && result.error && (
+                  <p className="text-xs text-red-600 mt-1">{result.error}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Dashboard Stats */}
       {dashboardData && (
@@ -290,29 +403,34 @@ export default function GrafanaStreamDashboard({
       <div className="bg-white rounded-lg shadow-sm border">
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
-            Recent Logs ({logs.length})
+            Recent Logs ({recentLogs.length})
           </h2>
         </div>
         <div className="p-4">
           <div className="max-h-96 overflow-y-auto space-y-2">
-            {logs.slice(-20).reverse().map((log, index) => (
+            {recentLogs.slice(-20).reverse().map((log, index) => (
               <div
                 key={index}
-                className="p-3 rounded-md text-sm font-mono bg-gray-50 border-l-4 border-gray-300"
+                className={`p-3 rounded-md text-sm font-mono ${getLogStyle(log.level)}`}
               >
                 <div className="flex items-start space-x-2">
                   <span className="text-gray-500 text-xs">
-                    {log.timestamp || 'No timestamp'}
+                    {new Date(log.timestampIso).toLocaleTimeString()}
                   </span>
-                  <span className="text-xs px-2 py-1 rounded bg-blue-100 text-blue-800">
-                    {log.level || 'INFO'}
+                  <span className={`text-xs px-2 py-1 rounded ${getLevelStyle(log.level)}`}>
+                    {log.level}
                   </span>
-                  <span className="text-gray-600 text-xs">{log.module || 'unknown'}</span>
+                  <span className="text-gray-600 text-xs">{log.module}</span>
+                  {log.runId && (
+                    <span className="text-purple-600 text-xs bg-purple-100 px-2 py-1 rounded">
+                      {log.runId}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-2 text-gray-800">{log.message || JSON.stringify(log)}</p>
+                <p className="mt-2 text-gray-800">{log.message}</p>
               </div>
             ))}
-            {logs.length === 0 && (
+            {recentLogs.length === 0 && (
               <p className="text-gray-500 text-center py-8">No logs yet...</p>
             )}
           </div>
@@ -323,31 +441,24 @@ export default function GrafanaStreamDashboard({
       <div className="bg-white rounded-lg shadow-sm border">
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
-            Recent Workflow Runs ({workflowRuns.size})
+            Recent Workflow Runs ({workflowRuns.length})
           </h2>
         </div>
         <div className="p-4">
           <div className="space-y-3">
-            {Array.from(workflowRuns.values())
+            {workflowRuns
               .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
               .slice(0, 10)
               .map((run) => (
                 <div
                   key={run.id}
-                  className={`p-4 rounded-lg border-l-4 ${
-                    run.status === 'success' ? 'bg-green-50 border-green-500' :
-                    run.status === 'error' ? 'bg-red-50 border-red-500' :
-                    run.status === 'running' ? 'bg-blue-50 border-blue-500' :
-                    'bg-gray-50 border-gray-300'
-                  }`}
+                  className={`p-4 rounded-lg border-l-4 ${getRunStyle(run.status)}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
-                      <span className={`text-lg ${
-                        run.status === 'success' ? '✅' :
-                        run.status === 'error' ? '❌' :
-                        run.status === 'running' ? '🔄' : '⏳'
-                      }`}></span>
+                      <span className="text-lg">
+                        {getRunIcon(run.status)}
+                      </span>
                       <div>
                         <p className="font-medium text-gray-900">{run.type}</p>
                         <p className="text-sm text-gray-500">{run.id}</p>
@@ -371,7 +482,7 @@ export default function GrafanaStreamDashboard({
                   )}
                 </div>
               ))}
-            {workflowRuns.size === 0 && (
+            {workflowRuns.length === 0 && (
               <p className="text-gray-500 text-center py-8">No workflow runs yet...</p>
             )}
           </div>
