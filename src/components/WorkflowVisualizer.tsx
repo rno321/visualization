@@ -241,6 +241,11 @@ export default function WorkflowVisualizer({
     maxZoom: 1.5,
   }), []);
 
+  // Determine React Flow color mode based on current theme
+  const colorMode = useMemo(() => {
+    return CURRENT_THEME === 'light' ? 'light' : 'dark';
+  }, []);
+
   return (
     <div className={`h-full w-full relative ${className}`}>
       <ReactFlow
@@ -256,6 +261,7 @@ export default function WorkflowVisualizer({
         fitViewOptions={fitViewOptions}
         attributionPosition="bottom-left"
         className={currentTheme.workflow.background}
+        colorMode={colorMode}
       >
         <Background 
           color={currentTheme.workflow.gridColor} 
@@ -266,15 +272,17 @@ export default function WorkflowVisualizer({
         
         <Controls 
           position="top-left"
-          className={`${currentTheme.workflow.controls.background} ${currentTheme.workflow.controls.border} ${currentTheme.workflow.controls.shadow} rounded-lg`}
+          showZoom={true}
+          showFitView={true}
+          showInteractive={true}
         />
         
         <MiniMap 
           nodeColor={miniMapNodeColor}
           position="bottom-right"
-          className={`${currentTheme.workflow.controls.background} ${currentTheme.workflow.controls.border} ${currentTheme.workflow.controls.shadow} rounded-lg`}
           pannable
           zoomable
+          nodeStrokeWidth={2}
         />
 
         <Panel position="top-right" className={`${currentTheme.workflow.panel.background} p-4 rounded-lg shadow-xl ${currentTheme.workflow.panel.border} backdrop-blur-sm`}>
