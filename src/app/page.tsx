@@ -18,7 +18,7 @@ const mockGraph: WorkflowGraph = {
     {
       id: 'start',
       type: 'start',
-      position: { x: 100, y: 100 },
+      position: { x: 50, y: 100 },
       data: { 
         label: 'Workflow Start',
         status: 'success',
@@ -28,7 +28,7 @@ const mockGraph: WorkflowGraph = {
     {
       id: 'calendly',
       type: 'step',
-      position: { x: 300, y: 100 },
+      position: { x: 400, y: 100 },
       data: { 
         label: 'Calendly Event', 
         status: 'success',
@@ -39,7 +39,7 @@ const mockGraph: WorkflowGraph = {
     {
       id: 'ai',
       type: 'step', 
-      position: { x: 500, y: 100 },
+      position: { x: 750, y: 100 },
       data: { 
         label: 'AI Summarization',
         status: 'success', 
@@ -50,7 +50,7 @@ const mockGraph: WorkflowGraph = {
     {
       id: 'email',
       type: 'step',
-      position: { x: 700, y: 100 },
+      position: { x: 1100, y: 100 },
       data: { 
         label: 'Send Email',
         status: 'success',
@@ -61,7 +61,7 @@ const mockGraph: WorkflowGraph = {
     {
       id: 'end',
       type: 'end',
-      position: { x: 900, y: 100 },
+      position: { x: 1450, y: 100 },
       data: { 
         label: 'Workflow Complete', 
         status: 'success',
@@ -154,23 +154,23 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-blue-600 shadow-lg border-b">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold text-white">
                 🚀 Workflow Visualization Dashboard
               </h1>
-              <p className="text-gray-600 mt-1">Calendly Event Processing Pipeline</p>
+              <p className="text-blue-100 mt-1">Calendly Event Processing Pipeline</p>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                <span className="text-sm text-green-600">Connected</span>
+                <span className="w-2 h-2 bg-green-400 rounded-full"></span>
+                <span className="text-sm text-white">Connected</span>
               </div>
-              <button className="flex items-center space-x-2 px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">
+              <button className="flex items-center space-x-2 px-3 py-1 bg-white text-blue-600 rounded-md hover:bg-blue-50 font-medium">
                 <span>🔄</span>
                 <span>Refresh</span>
               </button>
@@ -180,57 +180,57 @@ export default function Home() {
       </div>
 
       {/* Service Status Cards */}
-      <div className="px-6 py-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-white rounded-lg shadow p-4">
+      <div className="px-6 py-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          <div className="bg-white rounded-lg shadow-md border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🖥️</span>
-                <span className="font-medium">Backend</span>
+                <span className="font-semibold text-gray-800">Backend</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-green-500"></div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Connected</p>
+            <p className="text-sm text-gray-700 mt-1 font-medium">Connected</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-4">
+          <div className="bg-white rounded-lg shadow-md border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📅</span>
-                <span className="font-medium">Calendly</span>
+                <span className="font-semibold text-gray-800">Calendly</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-green-500"></div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Healthy</p>
+            <p className="text-sm text-gray-700 mt-1 font-medium">Healthy</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-4">
+          <div className="bg-white rounded-lg shadow-md border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🧠</span>
-                <span className="font-medium">AI Service</span>
+                <span className="font-semibold text-gray-800">AI Service</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Warning</p>
+            <p className="text-sm text-orange-700 mt-1 font-medium">Warning</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-4">
+          <div className="bg-white rounded-lg shadow-md border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📧</span>
-                <span className="font-medium">Email</span>
+                <span className="font-semibold text-gray-800">Email</span>
               </div>
               <div className="w-3 h-3 rounded-full bg-green-500"></div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Healthy</p>
+            <p className="text-sm text-gray-700 mt-1 font-medium">Healthy</p>
           </div>
         </div>
       </div>
 
       {/* Main Content */}
       <div className="px-6">
-        <div className="bg-white rounded-lg shadow">
+        <div className="bg-white rounded-lg shadow-lg border">
           <div className="border-b border-gray-200">
             <nav className="flex space-x-8 px-6">
               {[
@@ -241,10 +241,10 @@ export default function Home() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                  className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-semibold text-sm ${
                     activeTab === tab.id
                       ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      : 'border-transparent text-gray-700 hover:text-gray-900 hover:border-gray-300'
                   }`}
                 >
                   <span>{tab.icon}</span>
@@ -259,13 +259,13 @@ export default function Home() {
             {activeTab === 'live' && (
               <div>
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-semibold">Live Workflow Visualization</h2>
-                  <div className="text-sm text-gray-600">
+                  <h2 className="text-xl font-bold text-gray-900">Live Workflow Visualization</h2>
+                  <div className="text-sm text-gray-800 font-medium">
                     3 total runs • 2 successful
                   </div>
                 </div>
                 
-                <div className="bg-gray-50 rounded-lg" style={{ height: '600px' }}>
+                <div className="bg-gray-100 rounded-lg border" style={{ height: '600px' }}>
                   <WorkflowVisualizer
                     graph={mockGraph}
                     selectedNode={selectedNode}
@@ -274,16 +274,16 @@ export default function Home() {
                 </div>
 
                 {selectedNodeData && (
-                  <div className="mt-6 bg-white border rounded-lg p-4">
-                    <h3 className="font-semibold mb-2">Node Details</h3>
+                  <div className="mt-6 bg-white border-2 border-blue-200 rounded-lg p-4">
+                    <h3 className="font-bold mb-2 text-gray-900">Node Details</h3>
                     <div className="space-y-2">
-                      <div><strong>Name:</strong> {selectedNodeData.label}</div>
-                      <div><strong>Status:</strong> {selectedNodeData.status}</div>
+                      <div className="text-gray-800"><strong>Name:</strong> {selectedNodeData.label}</div>
+                      <div className="text-gray-800"><strong>Status:</strong> {selectedNodeData.status}</div>
                       {selectedNodeData.duration && (
-                        <div><strong>Duration:</strong> {selectedNodeData.duration}s</div>
+                        <div className="text-gray-800"><strong>Duration:</strong> {selectedNodeData.duration}s</div>
                       )}
                       {selectedNodeData.module && (
-                        <div><strong>Module:</strong> {selectedNodeData.module}</div>
+                        <div className="text-gray-800"><strong>Module:</strong> {selectedNodeData.module}</div>
                       )}
                     </div>
                   </div>
@@ -293,24 +293,24 @@ export default function Home() {
 
             {activeTab === 'executions' && (
               <div>
-                <h2 className="text-xl font-semibold mb-6">Workflow Executions</h2>
+                <h2 className="text-xl font-bold mb-6 text-gray-900">Workflow Executions</h2>
                 <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+                  <table className="min-w-full divide-y divide-gray-300">
+                    <thead className="bg-gray-100">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
                           Run ID
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
                           Status
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
                           Start Time
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
                           Duration
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-xs font-bold text-gray-800 uppercase tracking-wider">
                           Steps
                         </th>
                       </tr>
@@ -318,22 +318,22 @@ export default function Home() {
                     <tbody className="bg-white divide-y divide-gray-200">
                       {mockExecutions.map((execution) => (
                         <tr key={execution.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                             {execution.id}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center space-x-2">
                               <span>{getStatusIcon(execution.status)}</span>
-                              <span className="text-sm text-gray-900 capitalize">{execution.status}</span>
+                              <span className="text-sm text-gray-900 capitalize font-medium">{execution.status}</span>
                             </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
                             {new Date(execution.startTime).toLocaleString()}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
                             {execution.duration.toFixed(2)}s
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
                             {execution.steps}
                           </td>
                         </tr>
@@ -346,23 +346,23 @@ export default function Home() {
 
             {activeTab === 'logs' && (
               <div>
-                <h2 className="text-xl font-semibold mb-6">Live Logs</h2>
-                <div className="bg-black rounded-lg p-4 h-96 overflow-y-auto">
+                <h2 className="text-xl font-bold mb-6 text-gray-900">Live Logs</h2>
+                <div className="bg-gray-900 rounded-lg p-4 h-96 overflow-y-auto border">
                   <div className="font-mono text-sm">
                     {mockLogs.map((log, index) => (
                       <div
                         key={log.id || index}
                         className={`mb-1 ${
                           log.level === 'ERROR' ? 'text-red-400' :
-                          log.level === 'WARNING' ? 'text-yellow-400' :
+                          log.level === 'WARNING' ? 'text-yellow-300' :
                           log.level === 'INFO' ? 'text-green-400' :
                           'text-gray-300'
                         }`}
                       >
-                        <span className="text-gray-500">
+                        <span className="text-gray-400">
                           [{new Date(log.timestamp).toLocaleTimeString()}]
                         </span>
-                        <span className="text-blue-400 ml-2">[{log.module}]</span>
+                        <span className="text-cyan-400 ml-2">[{log.module}]</span>
                         <span className="ml-2">{log.message}</span>
                       </div>
                     ))}
@@ -375,25 +375,25 @@ export default function Home() {
       </div>
 
       {/* Stats Summary */}
-      <div className="px-6 py-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold mb-4">Statistics</h3>
+      <div className="px-6 py-6">
+        <div className="bg-white rounded-lg shadow-lg border p-6">
+          <h3 className="text-lg font-bold mb-4 text-gray-900">Statistics</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">3</div>
-              <div className="text-sm text-gray-600">Total Runs</div>
+              <div className="text-3xl font-bold text-blue-600">3</div>
+              <div className="text-sm text-gray-800 font-medium">Total Runs</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">2</div>
-              <div className="text-sm text-gray-600">Successful</div>
+              <div className="text-3xl font-bold text-green-600">2</div>
+              <div className="text-sm text-gray-800 font-medium">Successful</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-red-600">1</div>
-              <div className="text-sm text-gray-600">Failed</div>
+              <div className="text-3xl font-bold text-red-600">1</div>
+              <div className="text-sm text-gray-800 font-medium">Failed</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">4.03s</div>
-              <div className="text-sm text-gray-600">Avg Duration</div>
+              <div className="text-3xl font-bold text-purple-600">4.03s</div>
+              <div className="text-sm text-gray-800 font-medium">Avg Duration</div>
             </div>
           </div>
         </div>
