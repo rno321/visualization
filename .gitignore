@@ -63,3 +63,4 @@ python_app/email_service.py
 python_app/logging_service.py
 python_app/main.py
 python_app/workflow.py
+logs2.txt
