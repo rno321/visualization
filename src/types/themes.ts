@@ -290,4 +290,4 @@ export const themes: Record<string, Theme> = {
 };
 
 // Theme selector - change this to switch themes
-export const CURRENT_THEME: keyof typeof themes = "dark"; // Options: "dark", "light", "glass", "gradient" 
+export const CURRENT_THEME: keyof typeof themes = "light"; // Options: "dark", "light", "glass", "gradient" 
