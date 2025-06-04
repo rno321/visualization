@@ -5,142 +5,24 @@ import WorkflowVisualizer from '../components/WorkflowVisualizer';
 import ThemeSelector from '../components/ThemeSelector';
 import { WorkflowGraph } from '../types/workflow';
 import { useTheme } from '../components/ThemeContext';
-
-// Mock data for testing
-const mockGraph: WorkflowGraph = {
-  run: {
-    id: 'test-run-123',
-    type: 'calendly_event',
-    status: 'success',
-    startTime: new Date().toISOString(),
-    duration: 5.5,
-    steps: []
-  },
-  nodes: [
-    {
-      id: 'start',
-      type: 'start',
-      position: { x: 50, y: 100 },
-      data: { 
-        label: 'Workflow Start',
-        status: 'success',
-        module: 'workflow_engine'
-      }
-    },
-    {
-      id: 'calendly',
-      type: 'step',
-      position: { x: 400, y: 100 },
-      data: { 
-        label: 'Calendly Event', 
-        status: 'success',
-        module: 'calendly_processor',
-        duration: 1.2
-      }
-    },
-    {
-      id: 'ai',
-      type: 'step', 
-      position: { x: 750, y: 100 },
-      data: { 
-        label: 'AI Summarization',
-        status: 'success', 
-        module: 'ai_service',
-        duration: 3.5
-      }
-    },
-    {
-      id: 'email',
-      type: 'step',
-      position: { x: 1100, y: 100 },
-      data: { 
-        label: 'Send Email',
-        status: 'success',
-        module: 'email_service', 
-        duration: 0.8
-      }
-    },
-    {
-      id: 'end',
-      type: 'end',
-      position: { x: 1450, y: 100 },
-      data: { 
-        label: 'Workflow Complete', 
-        status: 'success',
-        module: 'workflow_engine'
-      }
-    }
-  ],
-  edges: [
-    { id: 'e1', source: 'start', target: 'calendly', type: 'default' },
-    { id: 'e2', source: 'calendly', target: 'ai', type: 'default' },
-    { id: 'e3', source: 'ai', target: 'email', type: 'default' },
-    { id: 'e4', source: 'email', target: 'end', type: 'default' }
-  ]
-};
-
-// Mock execution history
-const mockExecutions = [
-  {
-    id: 'run_001',
-    status: 'success',
-    startTime: '2024-01-15T10:30:00Z',
-    duration: 5.2,
-    steps: 4
-  },
-  {
-    id: 'run_002', 
-    status: 'success',
-    startTime: '2024-01-15T09:15:00Z',
-    duration: 4.8,
-    steps: 4
-  },
-  {
-    id: 'run_003',
-    status: 'error',
-    startTime: '2024-01-15T08:45:00Z', 
-    duration: 2.1,
-    steps: 2
-  }
-];
-
-// Mock logs
-const mockLogs = [
-  {
-    id: 'log_001',
-    timestamp: new Date(Date.now() - 5000).toISOString(),
-    level: 'INFO',
-    module: 'calendly_processor',
-    message: 'Successfully processed Calendly webhook event'
-  },
-  {
-    id: 'log_002',
-    timestamp: new Date(Date.now() - 15000).toISOString(),
-    level: 'INFO', 
-    module: 'ai_service',
-    message: 'Generated summary for meeting content'
-  },
-  {
-    id: 'log_003',
-    timestamp: new Date(Date.now() - 25000).toISOString(),
-    level: 'INFO',
-    module: 'email_service', 
-    message: 'Email notification sent successfully'
-  },
-  {
-    id: 'log_004',
-    timestamp: new Date(Date.now() - 35000).toISOString(),
-    level: 'WARNING',
-    module: 'ai_service',
-    message: 'API rate limit approaching threshold'
-  }
-];
+import { useWorkflowSocket } from '../hooks/useWorkflowSocket';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState('live');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedNodeData, setSelectedNodeData] = useState<any>(null);
   const { theme: currentTheme } = useTheme();
+  
+  // Use real data from the server
+  const {
+    isConnected,
+    dashboardData,
+    currentGraph,
+    recentLogs,
+    error,
+    requestRunGraph,
+    refreshDashboard
+  } = useWorkflowSocket();
 
   const handleNodeSelect = (nodeId: string, nodeData: any) => {
     setSelectedNode(nodeId);
@@ -156,6 +38,36 @@ export default function Home() {
     }
   };
 
+  // Show loading state while connecting or if no data
+  if (!isConnected || !dashboardData) {
+    return (
+      <div className={`min-h-screen ${currentTheme.dashboard.background} flex items-center justify-center`}>
+        <div className="text-center max-w-md">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-500 mx-auto mb-4"></div>
+          <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text} mb-2`}>
+            {error ? 'Connection Error' : 'Connecting to Workflow Server...'}
+          </h2>
+          {error && (
+            <div className="mb-4">
+              <p className="text-red-400 mb-2">{error}</p>
+              <p className="text-sm text-gray-400">
+                Make sure the workflow server is running on port 8080
+              </p>
+            </div>
+          )}
+          <button 
+            onClick={refreshDashboard}
+            className={`px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg font-medium`}
+          >
+            {error ? 'Retry Connection' : 'Connecting...'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const { stats, serviceStatus, recentRuns } = dashboardData;
+
   return (
     <div className={`min-h-screen ${currentTheme.dashboard.background}`}>
       {/* Header */}
@@ -170,11 +82,16 @@ export default function Home() {
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <span className={`w-2 h-2 ${currentTheme.dashboard.header.connectionDot} rounded-full`}></span>
-                <span className={`text-sm ${currentTheme.dashboard.header.connectionText} font-medium`}>Connected</span>
+                <span className={`w-2 h-2 ${isConnected ? 'bg-emerald-400' : 'bg-red-400'} rounded-full`}></span>
+                <span className={`text-sm ${currentTheme.dashboard.header.connectionText} font-medium`}>
+                  {isConnected ? 'Connected' : 'Disconnected'}
+                </span>
               </div>
               <ThemeSelector />
-              <button className={`flex items-center space-x-2 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg ${currentTheme.dashboard.header.buttonHover} font-medium shadow-lg shadow-cyan-500/20 transition-all`}>
+              <button 
+                onClick={refreshDashboard}
+                className={`flex items-center space-x-2 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg ${currentTheme.dashboard.header.buttonHover} font-medium shadow-lg shadow-cyan-500/20 transition-all`}
+              >
                 <span>🔄</span>
                 <span>Refresh</span>
               </button>
@@ -192,9 +109,11 @@ export default function Home() {
                 <span>🖥️</span>
                 <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Backend</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
+              <div className={`w-3 h-3 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400'} shadow-lg`}></div>
             </div>
-            <p className="text-sm text-emerald-300 mt-1 font-medium">Connected</p>
+            <p className={`text-sm mt-1 font-medium ${isConnected ? 'text-emerald-300' : 'text-red-300'}`}>
+              {isConnected ? 'Connected' : 'Disconnected'}
+            </p>
           </div>
 
           <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
@@ -203,9 +122,17 @@ export default function Home() {
                 <span>📅</span>
                 <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Calendly</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
+              <div className={`w-3 h-3 rounded-full ${
+                serviceStatus.calendly === 'healthy' ? 'bg-emerald-400' : 
+                serviceStatus.calendly === 'warning' ? 'bg-amber-400' : 'bg-red-400'
+              } shadow-lg`}></div>
             </div>
-            <p className="text-sm text-emerald-300 mt-1 font-medium">Healthy</p>
+            <p className={`text-sm mt-1 font-medium ${
+              serviceStatus.calendly === 'healthy' ? 'text-emerald-300' : 
+              serviceStatus.calendly === 'warning' ? 'text-amber-300' : 'text-red-300'
+            }`}>
+              {serviceStatus.calendly.charAt(0).toUpperCase() + serviceStatus.calendly.slice(1)}
+            </p>
           </div>
 
           <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 hover:shadow-amber-400/20 hover:shadow-lg transition-all`}>
@@ -214,9 +141,17 @@ export default function Home() {
                 <span>🧠</span>
                 <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>AI Service</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-amber-400 shadow-lg shadow-amber-400/50"></div>
+              <div className={`w-3 h-3 rounded-full ${
+                serviceStatus.ai === 'healthy' ? 'bg-emerald-400' : 
+                serviceStatus.ai === 'warning' ? 'bg-amber-400' : 'bg-red-400'
+              } shadow-lg`}></div>
             </div>
-            <p className="text-sm text-amber-300 mt-1 font-medium">Warning</p>
+            <p className={`text-sm mt-1 font-medium ${
+              serviceStatus.ai === 'healthy' ? 'text-emerald-300' : 
+              serviceStatus.ai === 'warning' ? 'text-amber-300' : 'text-red-300'
+            }`}>
+              {serviceStatus.ai.charAt(0).toUpperCase() + serviceStatus.ai.slice(1)}
+            </p>
           </div>
 
           <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
@@ -225,9 +160,17 @@ export default function Home() {
                 <span>📧</span>
                 <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Email</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
+              <div className={`w-3 h-3 rounded-full ${
+                serviceStatus.email === 'healthy' ? 'bg-emerald-400' : 
+                serviceStatus.email === 'warning' ? 'bg-amber-400' : 'bg-red-400'
+              } shadow-lg`}></div>
             </div>
-            <p className="text-sm text-emerald-300 mt-1 font-medium">Healthy</p>
+            <p className={`text-sm mt-1 font-medium ${
+              serviceStatus.email === 'healthy' ? 'text-emerald-300' : 
+              serviceStatus.email === 'warning' ? 'text-amber-300' : 'text-red-300'
+            }`}>
+              {serviceStatus.email.charAt(0).toUpperCase() + serviceStatus.email.slice(1)}
+            </p>
           </div>
         </div>
       </div>
@@ -265,16 +208,33 @@ export default function Home() {
                 <div className="flex items-center justify-between mb-6">
                   <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text}`}>Live Workflow Visualization</h2>
                   <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>
-                    3 total runs • 2 successful
+                    {stats.totalRuns} total runs • {stats.successfulRuns} successful
                   </div>
                 </div>
                 
                 <div className={`${currentTheme.dashboard.tabs.content} rounded-lg border`} style={{ height: '600px' }}>
-                  <WorkflowVisualizer
-                    graph={mockGraph}
-                    selectedNode={selectedNode}
-                    onNodeSelect={handleNodeSelect}
-                  />
+                  {currentGraph ? (
+                    <WorkflowVisualizer
+                      graph={currentGraph}
+                      selectedNode={selectedNode}
+                      onNodeSelect={handleNodeSelect}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-500 mx-auto mb-4"></div>
+                        <p className={`${currentTheme.dashboard.cards.text}`}>Loading workflow graph...</p>
+                        {recentRuns.length > 0 && (
+                          <button
+                            onClick={() => requestRunGraph(recentRuns[0].id)}
+                            className={`mt-4 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg font-medium`}
+                          >
+                            Load Latest Run
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {selectedNodeData && (
@@ -317,10 +277,13 @@ export default function Home() {
                         <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
                           Steps
                         </th>
+                        <th className={`px-6 py-3 text-left text-xs font-bold ${currentTheme.dashboard.cards.text} uppercase tracking-wider`}>
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className={`${currentTheme.dashboard.cards.background} divide-y divide-gray-200`}>
-                      {mockExecutions.map((execution) => (
+                      {recentRuns.map((execution) => (
                         <tr key={execution.id} className={currentTheme.dashboard.cards.hover}>
                           <td className={`px-6 py-4 whitespace-nowrap text-sm font-semibold ${currentTheme.dashboard.cards.text}`}>
                             {execution.id}
@@ -335,10 +298,18 @@ export default function Home() {
                             {new Date(execution.startTime).toLocaleString()}
                           </td>
                           <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
-                            {execution.duration.toFixed(2)}s
+                            {execution.duration ? execution.duration.toFixed(2) + 's' : 'N/A'}
                           </td>
                           <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
-                            {execution.steps}
+                            {execution.steps.length}
+                          </td>
+                          <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
+                            <button
+                              onClick={() => requestRunGraph(execution.id)}
+                              className="text-cyan-400 hover:text-cyan-300 font-medium"
+                            >
+                              View Graph
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -353,7 +324,7 @@ export default function Home() {
                 <h2 className={`text-xl font-bold mb-6 ${currentTheme.dashboard.cards.text}`}>Live Logs</h2>
                 <div className="bg-gray-900 rounded-lg p-4 h-96 overflow-y-auto border">
                   <div className="font-mono text-sm">
-                    {mockLogs.map((log, index) => (
+                    {recentLogs.map((log, index) => (
                       <div
                         key={log.id || index}
                         className={`mb-1 ${
@@ -370,6 +341,11 @@ export default function Home() {
                         <span className="ml-2">{log.message}</span>
                       </div>
                     ))}
+                    {recentLogs.length === 0 && (
+                      <div className="text-gray-400 text-center py-8">
+                        No logs available. Start a workflow to see logs.
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -384,19 +360,19 @@ export default function Home() {
           <h3 className={`text-lg font-bold mb-4 ${currentTheme.dashboard.cards.text}`}>Statistics</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="text-3xl font-bold text-blue-600">3</div>
+              <div className="text-3xl font-bold text-blue-600">{stats.totalRuns}</div>
               <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Total Runs</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-green-600">2</div>
+              <div className="text-3xl font-bold text-green-600">{stats.successfulRuns}</div>
               <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Successful</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-red-600">1</div>
+              <div className="text-3xl font-bold text-red-600">{stats.failedRuns}</div>
               <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Failed</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-purple-600">4.03s</div>
+              <div className="text-3xl font-bold text-purple-600">{stats.averageDuration.toFixed(2)}s</div>
               <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Avg Duration</div>
             </div>
           </div>
