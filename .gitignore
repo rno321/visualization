@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# logs.txt
+# app/__init__.py
+# app/ai_service.py
+# app/api.py
+# app/calendly_service.py
+# app/cli.py
+# app/config.py
+# app/diagnostic.py
+# app/email_service.py
+# app/logging_service.py
+# app/main.py
+# app/workflow.py
