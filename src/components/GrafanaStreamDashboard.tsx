@@ -25,6 +25,7 @@ export default function GrafanaStreamDashboard({
   const [workflowRuns, setWorkflowRuns] = useState<Map<string, WorkflowRun>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'error'>('disconnected');
+  const [logs, setLogs] = useState<any[]>([]);
   
   const eventSourceRef = useRef<EventSource | null>(null);
   const [customQuery, setCustomQuery] = useState(grafanaQuery);
@@ -84,9 +85,9 @@ export default function GrafanaStreamDashboard({
         break;
         
       case 'logs_batch':
-        setRecentLogs(prev => {
+        setLogs(prev => {
           const newLogs = [...prev, ...event.data];
-          return newLogs.slice(-100); // Keep last 100 logs
+          return newLogs.slice(-50);
         });
         break;
         
@@ -145,7 +146,7 @@ export default function GrafanaStreamDashboard({
       
       console.log(`📚 Loaded ${data.totalLogs} historical logs, ${data.processedLogs} processed`);
       
-    } catch (err) {
+    } catch (err: any) {
       setError(`Failed to load historical data: ${err.message}`);
     }
   };
@@ -159,7 +160,7 @@ export default function GrafanaStreamDashboard({
     return () => {
       stopStreaming();
     };
-  }, []);
+  }, [autoStart]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -208,7 +209,7 @@ export default function GrafanaStreamDashboard({
               type="text"
               value={customQuery}
               onChange={(e) => setCustomQuery(e.target.value)}
-              placeholder="LogQL query (e.g., {job=\"app\"} |= \"RUN:\")"
+              placeholder="LogQL query"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -289,42 +290,29 @@ export default function GrafanaStreamDashboard({
       <div className="bg-white rounded-lg shadow-sm border">
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
-            Recent Logs ({recentLogs.length})
+            Recent Logs ({logs.length})
           </h2>
         </div>
         <div className="p-4">
           <div className="max-h-96 overflow-y-auto space-y-2">
-            {recentLogs.slice(-20).reverse().map((log, index) => (
+            {logs.slice(-20).reverse().map((log, index) => (
               <div
                 key={index}
-                className={`p-3 rounded-md text-sm font-mono ${
-                  log.level === 'ERROR' ? 'bg-red-50 border-l-4 border-red-500' :
-                  log.level === 'WARNING' ? 'bg-yellow-50 border-l-4 border-yellow-500' :
-                  'bg-gray-50 border-l-4 border-gray-300'
-                }`}
+                className="p-3 rounded-md text-sm font-mono bg-gray-50 border-l-4 border-gray-300"
               >
                 <div className="flex items-start space-x-2">
                   <span className="text-gray-500 text-xs">
-                    {new Date(log.timestampIso).toLocaleTimeString()}
+                    {log.timestamp || 'No timestamp'}
                   </span>
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    log.level === 'ERROR' ? 'bg-red-100 text-red-800' :
-                    log.level === 'WARNING' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-blue-100 text-blue-800'
-                  }`}>
-                    {log.level}
+                  <span className="text-xs px-2 py-1 rounded bg-blue-100 text-blue-800">
+                    {log.level || 'INFO'}
                   </span>
-                  <span className="text-gray-600 text-xs">{log.module}</span>
-                  {log.runId && (
-                    <span className="text-purple-600 text-xs bg-purple-100 px-2 py-1 rounded">
-                      {log.runId}
-                    </span>
-                  )}
+                  <span className="text-gray-600 text-xs">{log.module || 'unknown'}</span>
                 </div>
-                <p className="mt-2 text-gray-800">{log.message}</p>
+                <p className="mt-2 text-gray-800">{log.message || JSON.stringify(log)}</p>
               </div>
             ))}
-            {recentLogs.length === 0 && (
+            {logs.length === 0 && (
               <p className="text-gray-500 text-center py-8">No logs yet...</p>
             )}
           </div>
