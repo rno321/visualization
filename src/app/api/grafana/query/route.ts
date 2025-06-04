@@ -41,13 +41,14 @@ export async function GET(request: Request) {
     if (discover) {
       // Try to discover available labels and data
       const discoveryQueries = [
-        '{}', // All logs - this might be too broad
-        '{job=~".+"}', // All jobs
-        '{service=~".+"}', // All services  
+        '{fly_app_name="my-workflow-project"}', // User's specific app
+        '{fly_app_name=~".+"}', // All fly apps
+        '{service=~".+"}', // All services
         '{filename=~".+"}', // All filenames
-        '{instance=~".+"}', // All instances
-        '{container=~".+"}', // All containers
         '{level=~".+"}', // All log levels
+        '{fly_app_name="my-workflow-project"} |= "RUN:"', // User's workflow runs
+        '{fly_app_name="my-workflow-project"} |= "ERROR"', // Errors
+        '{fly_app_name="my-workflow-project"} |= "INFO"', // Info logs
       ];
 
       const results = [];

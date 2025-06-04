@@ -30,11 +30,43 @@ export default function WorkflowSelector({ onWorkflowChange }: WorkflowSelectorP
   const fetchWorkflowInfo = async () => {
     try {
       const response = await fetch('http://localhost:8080/api/workflows');
-      const data = await response.json();
-      setWorkflowInfo(data);
+      if (response.ok) {
+        const data = await response.json();
+        setWorkflowInfo(data);
+        return;
+      }
     } catch (error) {
-      console.error('Failed to fetch workflow info:', error);
+      console.log('Local workflow server not available, using Grafana defaults');
     }
+    
+    // Set default workflow info for Grafana mode when local server is not available
+    setWorkflowInfo({
+      current: 'grafana-workflow',
+      available: {
+        'grafana-workflow': {
+          name: 'Grafana Workflow',
+          schema_path: 'grafana-schema.yaml',
+          description: 'Real-time workflow monitoring via Grafana and Loki'
+        }
+      },
+      schema: {
+        metadata: {
+          version: '1.0.0',
+          author: 'Grafana Integration',
+          description: 'Workflow dashboard powered by Grafana streaming data'
+        },
+        services: {
+          grafana: { name: 'Grafana', icon: '📊' },
+          loki: { name: 'Loki', icon: '📝' },
+          app: { name: 'Application', icon: '⚙️' }
+        },
+        log_sources: ['grafana-loki'],
+        step_types: {},
+        workflow_settings: {
+          layout: { direction: 'horizontal' }
+        }
+      }
+    });
   };
 
   const handleWorkflowChange = async (workflowId: string) => {
@@ -66,7 +98,10 @@ export default function WorkflowSelector({ onWorkflowChange }: WorkflowSelectorP
         console.error('Failed to switch workflow');
       }
     } catch (error) {
-      console.error('Error switching workflow:', error);
+      console.log('Local workflow server not available - workflow switching disabled in Grafana mode');
+      // In Grafana mode, just update the local state without server communication
+      setWorkflowInfo(prev => prev ? { ...prev, current: workflowId } : null);
+      onWorkflowChange?.(workflowId);
     } finally {
       setIsChanging(false);
     }

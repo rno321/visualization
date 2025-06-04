@@ -53,7 +53,7 @@ interface GrafanaStreamDashboardProps {
 }
 
 export default function GrafanaStreamDashboard({ 
-  grafanaQuery = '{job="app"} |= "RUN:"',
+  grafanaQuery = '{fly_app_name="my-workflow-project"}',
   batchSize = 10,
   autoStart = true
 }: GrafanaStreamDashboardProps) {
@@ -108,25 +108,29 @@ export default function GrafanaStreamDashboard({
     const fetchWorkflowConfig = async () => {
       try {
         const response = await fetch('http://localhost:8080/api/workflows');
-        const data = await response.json();
-        setWorkflowConfig(data);
+        if (response.ok) {
+          const data = await response.json();
+          setWorkflowConfig(data);
+          return;
+        }
       } catch (error) {
-        console.error('Failed to fetch workflow config:', error);
-        // Set a default config for Grafana mode
-        setWorkflowConfig({
-          schema: {
-            dashboard: {
-              title: 'Grafana Workflow Dashboard',
-              subtitle: 'Real-time Pipeline Monitoring via Grafana'
-            },
-            services: {
-              grafana: { name: 'Grafana', icon: '📊' },
-              loki: { name: 'Loki', icon: '📝' },
-              app: { name: 'Application', icon: '⚙️' }
-            }
-          }
-        });
+        console.log('Local workflow server not available, using Grafana defaults');
       }
+      
+      // Set a default config for Grafana mode when local server is not available
+      setWorkflowConfig({
+        schema: {
+          dashboard: {
+            title: 'Grafana Workflow Dashboard',
+            subtitle: 'Real-time Pipeline Monitoring via Grafana'
+          },
+          services: {
+            grafana: { name: 'Grafana', icon: '📊' },
+            loki: { name: 'Loki', icon: '📝' },
+            app: { name: 'Application', icon: '⚙️' }
+          }
+        }
+      });
     };
     fetchWorkflowConfig();
   }, []);
@@ -284,6 +288,11 @@ export default function GrafanaStreamDashboard({
     };
   }, [autoStart]);
 
+  // Update customQuery when grafanaQuery prop changes
+  useEffect(() => {
+    setCustomQuery(grafanaQuery);
+  }, [grafanaQuery]);
+
   // Show loading state while connecting or if no data (same as main page)
   if (!isConnected || !dashboardData) {
     return (
@@ -321,6 +330,15 @@ export default function GrafanaStreamDashboard({
               className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium block w-full disabled:opacity-50"
             >
               {isDiscovering ? 'Discovering...' : 'Discover Available Data'}
+            </button>
+            <button
+              onClick={() => {
+                setCustomQuery('{fly_app_name="my-workflow-project"}');
+                refreshDashboard();
+              }}
+              className="px-6 py-3 bg-green-600 text-white rounded-lg font-medium block w-full"
+            >
+              🔧 Use Correct Filter (fly_app_name)
             </button>
             {discoveryData && (
               <div className="mt-4 text-left">
