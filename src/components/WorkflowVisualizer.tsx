@@ -39,30 +39,30 @@ const StepNode = ({ data }: { data: any }) => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'success':
-        return 'border-green-500 bg-green-50';
+        return 'border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/20';
       case 'error':
-        return 'border-red-500 bg-red-50';
+        return 'border-red-400 bg-gray-900 shadow-lg shadow-red-400/20';
       case 'warning':
-        return 'border-yellow-500 bg-yellow-50';
+        return 'border-amber-400 bg-gray-900 shadow-lg shadow-amber-400/20';
       case 'running':
-        return 'border-blue-500 bg-blue-50 shadow-lg';
+        return 'border-cyan-400 bg-gray-900 shadow-xl shadow-cyan-400/30 animate-pulse';
       default:
-        return 'border-gray-300 bg-gray-50';
+        return 'border-gray-600 bg-gray-900 shadow-lg';
     }
   };
 
   return (
-    <div className={`px-4 py-3 rounded-lg border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px]`}>
+    <div className={`px-4 py-3 rounded-xl border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px] backdrop-blur-sm`}>
       <div className="flex items-center gap-2 mb-2">
         {getStatusIcon(data.status)}
-        <span className="font-medium text-sm">{data.label}</span>
+        <span className="font-semibold text-sm text-white">{data.label}</span>
       </div>
       
-      <div className="text-xs text-gray-600 space-y-1">
+      <div className="text-xs space-y-1">
         <div className="flex items-center gap-2">
-          <span className="bg-gray-200 px-2 py-1 rounded text-xs">{data.module}</span>
+          <span className="bg-gradient-to-r from-violet-500 to-purple-500 text-white px-2 py-1 rounded-lg text-xs font-medium">{data.module}</span>
           {data.duration && (
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 text-cyan-300 font-bold">
               <Clock className="w-3 h-3" />
               {data.duration.toFixed(2)}s
             </span>
@@ -70,13 +70,13 @@ const StepNode = ({ data }: { data: any }) => {
         </div>
         
         {data.eventId && (
-          <div className="text-xs text-blue-600 font-mono">
+          <div className="text-xs text-blue-300 font-mono font-medium">
             Event: {data.eventId.slice(0, 8)}...
           </div>
         )}
         
         {data.logs && data.logs.length > 0 && (
-          <div className="flex items-center gap-1 text-xs">
+          <div className="flex items-center gap-1 text-xs text-gray-300">
             <Eye className="w-3 h-3" />
             {data.logs.length} logs
           </div>
@@ -104,10 +104,10 @@ const EventNode = ({ data }: { data: any }) => {
 
 const StartNode = ({ data }: { data: any }) => {
   return (
-    <div className="px-4 py-2 rounded-full border-2 border-green-500 bg-green-100">
+    <div className="px-4 py-2 rounded-full border-2 border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/30">
       <div className="flex items-center gap-2">
-        <Play className="w-4 h-4 text-green-600" />
-        <span className="font-medium text-sm text-green-700">{data.label}</span>
+        <Play className="w-4 h-4 text-emerald-400" />
+        <span className="font-semibold text-sm text-white">{data.label}</span>
       </div>
     </div>
   );
@@ -117,22 +117,22 @@ const EndNode = ({ data }: { data: any }) => {
   const getEndIcon = () => {
     switch (data.status) {
       case 'success':
-        return <CheckCircle2 className="w-4 h-4 text-green-600" />;
+        return <CheckCircle2 className="w-4 h-4 text-emerald-400" />;
       case 'error':
-        return <AlertTriangle className="w-4 h-4 text-red-600" />;
+        return <AlertTriangle className="w-4 h-4 text-red-400" />;
       default:
-        return <Pause className="w-4 h-4 text-gray-600" />;
+        return <Pause className="w-4 h-4 text-gray-400" />;
     }
   };
 
   const getEndColor = () => {
     switch (data.status) {
       case 'success':
-        return 'border-green-500 bg-green-100';
+        return 'border-emerald-400 bg-gray-900 shadow-lg shadow-emerald-400/30';
       case 'error':
-        return 'border-red-500 bg-red-100';
+        return 'border-red-400 bg-gray-900 shadow-lg shadow-red-400/30';
       default:
-        return 'border-gray-400 bg-gray-100';
+        return 'border-gray-600 bg-gray-900 shadow-lg';
     }
   };
 
@@ -140,7 +140,7 @@ const EndNode = ({ data }: { data: any }) => {
     <div className={`px-4 py-2 rounded-full border-2 ${getEndColor()}`}>
       <div className="flex items-center gap-2">
         {getEndIcon()}
-        <span className="font-medium text-sm">{data.label}</span>
+        <span className="font-semibold text-sm text-white">{data.label}</span>
       </div>
     </div>
   );
@@ -251,54 +251,58 @@ export default function WorkflowVisualizer({
         fitView
         fitViewOptions={fitViewOptions}
         attributionPosition="bottom-left"
-        className="bg-gray-50"
+        className="bg-gray-950"
       >
         <Background 
-          color="#e5e7eb" 
+          color="#374151" 
           gap={20} 
           size={1}
+          className="opacity-50"
         />
         
         <Controls 
           position="top-left"
-          className="bg-white border border-gray-200 rounded-lg shadow-sm"
+          className="bg-gray-900 border-2 border-gray-700 rounded-lg shadow-lg shadow-cyan-500/20"
         />
         
         <MiniMap 
           nodeColor={miniMapNodeColor}
           position="bottom-right"
-          className="bg-white border border-gray-200 rounded-lg shadow-sm"
+          className="bg-gray-900 border-2 border-gray-700 rounded-lg shadow-lg shadow-cyan-500/20"
           pannable
           zoomable
         />
 
-        <Panel position="top-right" className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium text-gray-900">Workflow Status</h3>
+        <Panel position="top-right" className="bg-gray-900 p-4 rounded-lg shadow-xl border-2 border-gray-700 backdrop-blur-sm">
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+              Workflow Status
+            </h3>
             {graph?.run && (
-              <div className="space-y-1 text-xs">
+              <div className="space-y-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-600">Run:</span>
-                  <span className="font-mono text-blue-600">{graph.run.id.slice(0, 12)}...</span>
+                  <span className="text-gray-300 font-medium">Run:</span>
+                  <span className="font-mono text-cyan-300 bg-gray-800 px-2 py-1 rounded">{graph.run.id.slice(0, 12)}...</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-600">Type:</span>
-                  <span className="bg-gray-100 px-2 py-1 rounded">{graph.run.type}</span>
+                  <span className="text-gray-300 font-medium">Type:</span>
+                  <span className="bg-gradient-to-r from-violet-500 to-purple-500 text-white px-2 py-1 rounded text-xs font-medium">{graph.run.type}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-gray-600">Status:</span>
+                  <span className="text-gray-300 font-medium">Status:</span>
                   <span className={`px-2 py-1 rounded text-xs font-medium ${
-                    graph.run.status === 'success' ? 'bg-green-100 text-green-700' :
-                    graph.run.status === 'error' ? 'bg-red-100 text-red-700' :
-                    'bg-blue-100 text-blue-700'
+                    graph.run.status === 'success' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                    graph.run.status === 'error' ? 'bg-red-500/20 text-red-300 border border-red-500/30' :
+                    'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
                   }`}>
                     {graph.run.status}
                   </span>
                 </div>
                 {graph.run.duration && (
                   <div className="flex items-center gap-2">
-                    <Clock className="w-3 h-3 text-gray-600" />
-                    <span>{graph.run.duration.toFixed(2)}s</span>
+                    <Clock className="w-3 h-3 text-cyan-400" />
+                    <span className="text-cyan-300 font-bold">{graph.run.duration.toFixed(2)}s</span>
                   </div>
                 )}
               </div>

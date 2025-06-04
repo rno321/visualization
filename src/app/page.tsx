@@ -154,23 +154,23 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gray-950">
       {/* Header */}
-      <div className="bg-blue-600 shadow-lg border-b">
+      <div className="bg-gray-900 shadow-xl border-b border-gray-700">
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-white">
-                🚀 Workflow Visualization Dashboard
+              <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+                🚀 <span className="bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">Workflow Visualization Dashboard</span>
               </h1>
-              <p className="text-blue-100 mt-1">Calendly Event Processing Pipeline</p>
+              <p className="text-gray-300 mt-1">Calendly Event Processing Pipeline</p>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 bg-green-400 rounded-full"></span>
-                <span className="text-sm text-white">Connected</span>
+                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
+                <span className="text-sm text-emerald-300 font-medium">Connected</span>
               </div>
-              <button className="flex items-center space-x-2 px-3 py-1 bg-white text-blue-600 rounded-md hover:bg-blue-50 font-medium">
+              <button className="flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-purple-500 text-white rounded-lg hover:from-cyan-600 hover:to-purple-600 font-medium shadow-lg shadow-cyan-500/20 transition-all">
                 <span>🔄</span>
                 <span>Refresh</span>
               </button>
@@ -182,48 +182,48 @@ export default function Home() {
       {/* Service Status Cards */}
       <div className="px-6 py-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white rounded-lg shadow-md border p-4">
+          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🖥️</span>
-                <span className="font-semibold text-gray-800">Backend</span>
+                <span className="font-semibold text-white">Backend</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
-            <p className="text-sm text-gray-700 mt-1 font-medium">Connected</p>
+            <p className="text-sm text-emerald-300 mt-1 font-medium">Connected</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md border p-4">
+          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📅</span>
-                <span className="font-semibold text-gray-800">Calendly</span>
+                <span className="font-semibold text-white">Calendly</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
-            <p className="text-sm text-gray-700 mt-1 font-medium">Healthy</p>
+            <p className="text-sm text-emerald-300 mt-1 font-medium">Healthy</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md border p-4">
+          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-amber-400/20 hover:shadow-lg transition-all">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>🧠</span>
-                <span className="font-semibold text-gray-800">AI Service</span>
+                <span className="font-semibold text-white">AI Service</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+              <div className="w-3 h-3 rounded-full bg-amber-400 shadow-lg shadow-amber-400/50"></div>
             </div>
-            <p className="text-sm text-orange-700 mt-1 font-medium">Warning</p>
+            <p className="text-sm text-amber-300 mt-1 font-medium">Warning</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md border p-4">
+          <div className="bg-gray-900 rounded-xl shadow-lg border border-gray-700 p-4 hover:shadow-emerald-400/20 hover:shadow-lg transition-all">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <span>📧</span>
-                <span className="font-semibold text-gray-800">Email</span>
+                <span className="font-semibold text-white">Email</span>
               </div>
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/50"></div>
             </div>
-            <p className="text-sm text-gray-700 mt-1 font-medium">Healthy</p>
+            <p className="text-sm text-emerald-300 mt-1 font-medium">Healthy</p>
           </div>
         </div>
       </div>
