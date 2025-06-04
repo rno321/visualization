@@ -11,6 +11,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('live');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedNodeData, setSelectedNodeData] = useState<any>(null);
+  const [loadingGraphFor, setLoadingGraphFor] = useState<string | null>(null);
   const { theme: currentTheme } = useTheme();
   
   // Use real data from the server
@@ -27,6 +28,14 @@ export default function Home() {
   const handleNodeSelect = (nodeId: string, nodeData: any) => {
     setSelectedNode(nodeId);
     setSelectedNodeData(nodeData);
+  };
+
+  const handleViewGraph = (executionId: string) => {
+    setLoadingGraphFor(executionId);
+    requestRunGraph(executionId);
+    setActiveTab('live'); // Switch to live workflow tab
+    // Clear loading state after a reasonable timeout
+    setTimeout(() => setLoadingGraphFor(null), 3000);
   };
 
   const getStatusIcon = (status: string) => {
@@ -225,25 +234,55 @@ export default function Home() {
                   <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text}`}>Live Workflow Visualization</h2>
                   <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>
                     {stats.totalRuns} total runs • {stats.successfulRuns} successful
+                    {loadingGraphFor && (
+                      <span className="ml-4 text-cyan-400 animate-pulse">
+                        Loading graph for {loadingGraphFor.slice(0, 8)}...
+                      </span>
+                    )}
                   </div>
                 </div>
                 
                 <div className={`${currentTheme.dashboard.tabs.content} rounded-lg border`} style={{ height: '600px' }}>
                   {currentGraph ? (
-                    <WorkflowVisualizer
-                      graph={currentGraph}
-                      selectedNode={selectedNode}
-                      onNodeSelect={handleNodeSelect}
-                    />
+                    <div className="h-full">
+                      {currentGraph.run && (
+                        <div className={`mb-2 px-4 py-2 ${currentTheme.dashboard.cards.background} border-b flex items-center justify-between`}>
+                          <div className="flex items-center space-x-4">
+                            <span className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>
+                              Viewing Run: <span className="font-mono text-cyan-400">{currentGraph.run.id}</span>
+                            </span>
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${
+                              currentGraph.run.status === 'success' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                              currentGraph.run.status === 'error' ? 'bg-red-500/20 text-red-300 border border-red-500/30' :
+                              'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+                            }`}>
+                              {currentGraph.run.status}
+                            </span>
+                          </div>
+                          <div className={`text-xs ${currentTheme.dashboard.cards.text}`}>
+                            {new Date(currentGraph.run.startTime).toLocaleString()}
+                          </div>
+                        </div>
+                      )}
+                      <div style={{ height: currentGraph.run ? 'calc(100% - 60px)' : '100%' }}>
+                        <WorkflowVisualizer
+                          graph={currentGraph}
+                          selectedNode={selectedNode}
+                          onNodeSelect={handleNodeSelect}
+                        />
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-full">
                       <div className="text-center">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-500 mx-auto mb-4"></div>
-                        <p className={`${currentTheme.dashboard.cards.text}`}>Loading workflow graph...</p>
-                        {recentRuns.length > 0 && (
+                        <p className={`${currentTheme.dashboard.cards.text} mb-4`}>
+                          {loadingGraphFor ? `Loading graph for ${loadingGraphFor.slice(0, 8)}...` : 'Loading workflow graph...'}
+                        </p>
+                        {recentRuns.length > 0 && !loadingGraphFor && (
                           <button
-                            onClick={() => requestRunGraph(recentRuns[0].id)}
-                            className={`mt-4 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg font-medium`}
+                            onClick={() => handleViewGraph(recentRuns[0].id)}
+                            className={`px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg font-medium`}
                           >
                             Load Latest Run
                           </button>
@@ -321,10 +360,22 @@ export default function Home() {
                           </td>
                           <td className={`px-6 py-4 whitespace-nowrap text-sm ${currentTheme.dashboard.cards.text}`}>
                             <button
-                              onClick={() => requestRunGraph(execution.id)}
-                              className="text-cyan-400 hover:text-cyan-300 font-medium"
+                              onClick={() => handleViewGraph(execution.id)}
+                              disabled={loadingGraphFor === execution.id}
+                              className={`text-cyan-400 hover:text-cyan-300 font-medium transition-all ${
+                                loadingGraphFor === execution.id 
+                                  ? 'opacity-50 cursor-not-allowed' 
+                                  : 'hover:underline'
+                              }`}
                             >
-                              View Graph
+                              {loadingGraphFor === execution.id ? (
+                                <span className="flex items-center space-x-1">
+                                  <span className="animate-spin">🔄</span>
+                                  <span>Loading...</span>
+                                </span>
+                              ) : (
+                                'View Graph'
+                              )}
                             </button>
                           </td>
                         </tr>
