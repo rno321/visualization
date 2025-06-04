@@ -1,0 +1,246 @@
+# Data Pipeline Workflow Schema
+# Example of a different workflow type using the same visualization system
+
+metadata:
+  name: "Data Pipeline Processing"
+  description: "ETL pipeline for data extraction, transformation, and loading"
+  version: "1.0.0"
+  author: "DataOps Team"
+
+log_parsing:
+  patterns:
+    structured:
+      regex: '(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z) \[(\w+)\] \[(\w+)\] \[RUN:([^\]]+)\] (.+)'
+      groups:
+        timestamp_iso: 1
+        level: 2
+        component: 3
+        run_id: 4
+        message: 5
+    
+    simple:
+      regex: '(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z) \[(\w+)\] (.+)'
+      groups:
+        timestamp_iso: 1
+        level: 2
+        message: 3
+
+step_types:
+  pipeline_start:
+    patterns:
+      - "Pipeline started:"
+      - "Starting ETL pipeline"
+    action: "workflow_start"
+    extract_data:
+      pipeline_name: "Pipeline started:\\s*(.+)"
+  
+  pipeline_end:
+    patterns:
+      - "Pipeline completed"
+      - "ETL pipeline finished"
+    action: "workflow_end"
+    extract_data:
+      success: "successfully|SUCCESS"
+      duration: "in ([\\d.]+)s"
+  
+  extract_start:
+    patterns:
+      - "Starting data extraction"
+      - "BEGIN EXTRACT"
+    action: "step_start"
+    extract_data:
+      step_name: "extraction"
+  
+  extract_end:
+    patterns:
+      - "Data extraction completed"
+      - "END EXTRACT"
+    action: "step_end"
+    extract_data:
+      step_name: "extraction"
+      success: true
+  
+  transform_start:
+    patterns:
+      - "Starting data transformation"
+      - "BEGIN TRANSFORM"
+    action: "step_start"
+    extract_data:
+      step_name: "transformation"
+  
+  transform_end:
+    patterns:
+      - "Data transformation completed"
+      - "END TRANSFORM"
+    action: "step_end"
+    extract_data:
+      step_name: "transformation"
+      success: true
+  
+  load_start:
+    patterns:
+      - "Starting data load"
+      - "BEGIN LOAD"
+    action: "step_start"
+    extract_data:
+      step_name: "loading"
+  
+  load_end:
+    patterns:
+      - "Data load completed"
+      - "END LOAD"
+    action: "step_end"
+    extract_data:
+      step_name: "loading"
+      success: true
+
+metadata_extraction:
+  batch_id:
+    pattern: '"batch_id":\\s*"([^"]+)"'
+  
+  record_count:
+    pattern: 'processed ([\\d,]+) records'
+  
+  table_name:
+    pattern: 'table:\\s*([\\w_.]+)'
+
+node_types:
+  start:
+    label: "Pipeline Start"
+    icon: "🚀"
+    color: "#10B981"
+    shape: "circle"
+  
+  end:
+    label: "Pipeline End"
+    icon: "🎯"
+    color: "#6B7280"
+    shape: "circle"
+  
+  step:
+    icon: "📦"
+    shape: "rectangle"
+    min_width: 180
+    max_width: 280
+  
+  database:
+    icon: "🗄️"
+    color: "#3B82F6"
+    shape: "cylinder"
+
+status_mapping:
+  success:
+    color: "#10B981"
+    icon: "✅"
+    style: "border-green-500 bg-green-50"
+  
+  error:
+    color: "#EF4444"
+    icon: "💥"
+    style: "border-red-500 bg-red-50"
+  
+  warning:
+    color: "#F59E0B"
+    icon: "⚠️"
+    style: "border-yellow-500 bg-yellow-50"
+  
+  running:
+    color: "#3B82F6"
+    icon: "⚡"
+    style: "border-blue-500 bg-blue-50 animate-pulse"
+  
+  pending:
+    color: "#6B7280"
+    icon: "⏳"
+    style: "border-gray-500 bg-gray-50"
+
+services:
+  source_db:
+    name: "Source Database"
+    icon: "🗄️"
+    module_patterns:
+      - "extractor"
+      - "source_db"
+    health_indicators:
+      healthy: "Connected|Available"
+      warning: "Slow|Degraded"
+      error: "Connection failed|Timeout"
+  
+  transformer:
+    name: "Data Transformer"
+    icon: "⚙️"
+    module_patterns:
+      - "transformer"
+      - "processor"
+    health_indicators:
+      healthy: "Processing|Completed"
+      warning: "Warning|Slow"
+      error: "Error|Failed"
+  
+  target_db:
+    name: "Target Database"
+    icon: "🎯"
+    module_patterns:
+      - "loader"
+      - "target_db"
+    health_indicators:
+      healthy: "Loaded|Success"
+      warning: "Partial|Warning"
+      error: "Load failed|Error"
+
+workflow_settings:
+  run_type_extraction:
+    pattern: "run_id"
+    mappings:
+      "daily_batch": "Daily Batch Load"
+      "hourly_sync": "Hourly Sync"
+      "full_refresh": "Full Data Refresh"
+      "default": "Data Pipeline"
+  
+  layout:
+    direction: "horizontal"
+    spacing:
+      horizontal: 300
+      vertical: 100
+    auto_layout: true
+  
+  real_time:
+    log_batch_size: 30
+    update_interval: 1000
+    max_logs_display: 200
+
+dashboard:
+  title: "Data Pipeline Dashboard"
+  subtitle: "ETL Processing Monitor"
+  
+  stats:
+    - name: "Pipeline Runs"
+      field: "totalRuns"
+      icon: "🔄"
+      color: "blue"
+    
+    - name: "Records Processed"
+      field: "totalRecords"
+      icon: "📊"
+      color: "green"
+    
+    - name: "Failed Runs"
+      field: "failedRuns"
+      icon: "💥"
+      color: "red"
+    
+    - name: "Avg Processing Time"
+      field: "averageDuration"
+      format: "{value}m"
+      icon: "⏱️"
+      color: "purple"
+
+log_sources:
+  - path: "../pipeline.log"
+    type: "file"
+    encoding: "utf8"
+  
+  - path: "../etl.log"
+    type: "file"
+    encoding: "utf8"
+    optional: true 

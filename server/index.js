@@ -5,19 +5,45 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const chokidar = require('chokidar');
-const LogParser = require('./logParser');
+const GenericLogParser = require('./GenericLogParser');
+
+// Load configuration
+const configPath = path.join(__dirname, '../config/workflow.config.json');
+let config;
+try {
+  config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  console.log(`📋 Loaded configuration for: ${config.current_workflow}`);
+} catch (error) {
+  console.error('❌ Failed to load configuration:', error);
+  process.exit(1);
+}
 
 const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
-    origin: "http://localhost:3000",
+    origin: config.server.cors_origin,
     methods: ["GET", "POST"]
   }
 });
 
-// Initialize log parser
-const logParser = new LogParser();
+// Initialize generic log parser with current workflow schema
+const currentWorkflow = config.available_workflows[config.current_workflow];
+if (!currentWorkflow) {
+  console.error(`❌ Workflow '${config.current_workflow}' not found in configuration`);
+  process.exit(1);
+}
+
+const schemaPath = path.resolve(__dirname, '..', currentWorkflow.schema_path);
+let logParser;
+
+try {
+  logParser = new GenericLogParser(schemaPath);
+  console.log(`✅ Initialized parser for: ${currentWorkflow.name}`);
+} catch (error) {
+  console.error('❌ Failed to initialize log parser:', error);
+  process.exit(1);
+}
 
 // Middleware
 app.use(cors());
@@ -34,6 +60,60 @@ app.get('/api/dashboard', (req, res) => {
   } catch (error) {
     console.error('Error getting dashboard data:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/workflows', (req, res) => {
+  try {
+    res.json({
+      current: config.current_workflow,
+      available: config.available_workflows,
+      schema: logParser.getWorkflowSchema()
+    });
+  } catch (error) {
+    console.error('Error getting workflow info:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/workflow/switch', (req, res) => {
+  try {
+    const { workflowId } = req.body;
+    
+    if (!config.available_workflows[workflowId]) {
+      return res.status(404).json({ error: 'Workflow not found' });
+    }
+
+    // Update configuration
+    config.current_workflow = workflowId;
+    fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+
+    // Restart log monitor with new schema
+    const newWorkflow = config.available_workflows[workflowId];
+    const newSchemaPath = path.resolve(__dirname, '..', newWorkflow.schema_path);
+    
+    // Stop current monitoring
+    if (global.logMonitor) {
+      global.logMonitor.stop();
+    }
+
+    // Initialize new parser
+    logParser = new GenericLogParser(newSchemaPath);
+    
+    // Start new monitoring
+    global.logMonitor = new LogMonitor(logParser, io, logParser.getWorkflowSchema());
+    global.logMonitor.start();
+
+    console.log(`🔄 Switched to workflow: ${newWorkflow.name}`);
+    
+    res.json({ 
+      message: 'Workflow switched successfully',
+      current: workflowId,
+      name: newWorkflow.name
+    });
+  } catch (error) {
+    console.error('Error switching workflow:', error);
+    res.status(500).json({ error: 'Failed to switch workflow' });
   }
 });
 
@@ -111,44 +191,98 @@ io.on('connection', (socket) => {
     socket.emit('run_details', { runId, run });
   });
 
+  socket.on('get_workflow_info', () => {
+    socket.emit('workflow_info', {
+      current: config.current_workflow,
+      available: config.available_workflows,
+      schema: logParser.getWorkflowSchema()
+    });
+  });
+
   socket.on('disconnect', () => {
     console.log('Client disconnected:', socket.id);
   });
 });
 
-// Log file monitoring
+// Enhanced Log Monitor that uses schema configuration
 class LogMonitor {
-  constructor(logParser, io) {
+  constructor(logParser, io, schema) {
     this.logParser = logParser;
     this.io = io;
+    this.schema = schema;
     this.logFiles = new Set();
-    this.tailPositions = new Map(); // Track file positions for tailing
+    this.tailPositions = new Map();
     this.watcher = null;
+    
+    // Add throttling for performance
+    this.updateThrottles = new Map();
+    this.batchedUpdates = {
+      logs: [],
+      runs: new Set(),
+      lastDashboardUpdate: 0
+    };
+    
+    // Start batched update timer based on schema settings
+    const updateInterval = this.schema.workflow_settings?.real_time?.update_interval || 500;
+    this.startBatchedUpdates(updateInterval);
+  }
+
+  startBatchedUpdates(interval) {
+    setInterval(() => {
+      this.flushBatchedUpdates();
+    }, interval);
+  }
+
+  flushBatchedUpdates() {
+    // Send batched log updates
+    if (this.batchedUpdates.logs.length > 0) {
+      this.io.emit('new_logs_batch', this.batchedUpdates.logs);
+      this.batchedUpdates.logs = [];
+    }
+
+    // Send batched run updates
+    if (this.batchedUpdates.runs.size > 0) {
+      const runs = Array.from(this.batchedUpdates.runs).map(runId => {
+        const run = this.logParser.workflowRuns.get(runId);
+        const graph = this.logParser.buildWorkflowGraph(runId);
+        return { runId, run, graph };
+      });
+      this.io.emit('runs_batch_updated', runs);
+      this.batchedUpdates.runs.clear();
+    }
+
+    // Send dashboard updates max once per second
+    const now = Date.now();
+    if (now - this.batchedUpdates.lastDashboardUpdate > 1000) {
+      this.io.emit('dashboard_data', this.logParser.getDashboardData());
+      this.batchedUpdates.lastDashboardUpdate = now;
+    }
   }
 
   start() {
-    // Look for log files in common locations
-    const logPaths = [
-      '../logs.txt',
-      '../app.log',
-      '../workflow.log',
-      './logs.txt',
-      './app.log',
-      './workflow.log',
-      '../../logs.txt',
-      '../../app.log'
-    ];
+    console.log(`🔍 Starting log monitor for: ${this.schema.metadata.name}`);
+    
+    // Get log sources from schema
+    const logSources = this.schema.log_sources || [];
+    
+    if (logSources.length === 0) {
+      console.warn('⚠️ No log sources defined in schema');
+      return;
+    }
 
-    // Add any existing log files
-    logPaths.forEach(logPath => {
-      const fullPath = path.resolve(__dirname, logPath);
+    // Add log files from schema configuration
+    logSources.forEach(source => {
+      const fullPath = path.resolve(__dirname, source.path);
       if (fs.existsSync(fullPath)) {
         this.addLogFile(fullPath);
+      } else if (!source.optional) {
+        console.warn(`⚠️ Required log file not found: ${source.path}`);
       }
     });
 
-    // Watch for new log files
-    this.watcher = chokidar.watch(['../*.log', '../*.txt', './*.log', './*.txt'], {
+    // Watch for new log files based on schema patterns
+    const watchPatterns = logSources.map(source => source.path);
+    this.watcher = chokidar.watch(watchPatterns, {
       ignored: /node_modules/,
       persistent: true
     });
@@ -240,22 +374,15 @@ class LogMonitor {
 
     const updatedRun = this.logParser.processLogEntry(logEntry);
     
-    // Emit real-time updates
-    this.io.emit('new_log', logEntry);
+    // Batch updates instead of emitting immediately
+    const maxLogs = this.schema.workflow_settings?.real_time?.max_logs_display || 100;
+    this.batchedUpdates.logs.push(logEntry);
+    if (this.batchedUpdates.logs.length > maxLogs) {
+      this.batchedUpdates.logs = this.batchedUpdates.logs.slice(-maxLogs);
+    }
     
     if (updatedRun) {
-      this.io.emit('run_updated', updatedRun);
-      
-      // Build and emit updated graph for current run
-      const graph = this.logParser.buildWorkflowGraph(updatedRun.id);
-      if (graph) {
-        this.io.emit('graph_updated', { runId: updatedRun.id, graph });
-      }
-    }
-
-    // Emit dashboard updates periodically
-    if (Math.random() < 0.1) { // 10% chance to reduce frequency
-      this.io.emit('dashboard_data', this.logParser.getDashboardData());
+      this.batchedUpdates.runs.add(updatedRun.id);
     }
   }
 
@@ -263,11 +390,13 @@ class LogMonitor {
     if (this.watcher) {
       this.watcher.close();
     }
+    console.log('Log monitor stopped');
   }
 }
 
 // Initialize log monitor
-const logMonitor = new LogMonitor(logParser, io);
+const logMonitor = new LogMonitor(logParser, io, logParser.getWorkflowSchema());
+global.logMonitor = logMonitor; // Store globally for workflow switching
 
 // Endpoint to manually process log files (for testing)
 app.post('/api/process-logs', (req, res) => {
@@ -291,17 +420,23 @@ app.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
+    workflow: {
+      current: config.current_workflow,
+      name: currentWorkflow.name,
+      schema_version: logParser.getWorkflowSchema().metadata?.version || '1.0.0'
+    },
     logFiles: Array.from(logMonitor.logFiles),
     totalRuns: logParser.stats.totalRuns
   });
 });
 
 // Start server
-const PORT = process.env.PORT || 8080;
+const PORT = config.server.port || 8080;
 server.listen(PORT, () => {
-  console.log(`🚀 Workflow Visualization Server running on port ${PORT}`);
-  console.log(`📊 Dashboard: http://localhost:3000`);
+  console.log(`🚀 Generic Workflow Visualization Server running on port ${PORT}`);
+  console.log(`📊 Dashboard: ${config.server.cors_origin}`);
   console.log(`🔍 API: http://localhost:${PORT}/api`);
+  console.log(`📋 Current Workflow: ${currentWorkflow.name}`);
   
   // Start log monitoring
   logMonitor.start();

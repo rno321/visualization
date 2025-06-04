@@ -1,0 +1,252 @@
+# Calendly Event Processing Workflow Schema
+# This defines how logs should be parsed and visualized for this specific workflow
+
+metadata:
+  name: "Calendly Event Processing"
+  description: "Processes Calendly events with AI summarization and email notifications"
+  version: "1.0.0"
+  author: "AutoFlows"
+
+# Define how to parse log lines
+log_parsing:
+  # Primary structured log pattern
+  patterns:
+    structured:
+      regex: '^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+) - \[RUN:([^\]]+)\] \[STEP:(\d+)\] - ([^-]+) - (\w+) - (.+)$'
+      groups:
+        timestamp_simple: 1
+        timestamp_iso: 2
+        run_id: 3
+        step_number: 4
+        module: 5
+        level: 6
+        message: 7
+    
+    # Fallback pattern for unstructured logs
+    simple:
+      regex: '^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (.+) - ([^-]+) - (\w+) - (.+)$'
+      groups:
+        timestamp_simple: 1
+        timestamp_iso: 2
+        module: 3
+        level: 4
+        message: 5
+
+# Define workflow step types and their patterns
+step_types:
+  workflow_start:
+    patterns:
+      - "🚀 Starting workflow run:"
+    action: "workflow_start"
+    extract_data:
+      workflow_type: "🚀 Starting workflow run:\\s*(.+)"
+  
+  workflow_end:
+    patterns:
+      - "🏁 Workflow run completed:"
+    action: "workflow_end"
+    extract_data:
+      success: "✅ SUCCESS"
+      duration: "Duration:\\s*([\\d.]+)s"
+  
+  step_start:
+    patterns:
+      - "📍 Starting step:"
+    action: "step_start"
+    extract_data:
+      step_name: "📍 Starting step:\\s*(.+)"
+  
+  step_end:
+    patterns:
+      - "✅ Completed step:"
+    action: "step_end"
+    extract_data:
+      step_name: "✅ Completed step:\\s*(.+)"
+      success: true
+  
+  api_request:
+    patterns:
+      - "🔵 RAW REQUEST"
+    action: "api_request"
+    extract_data:
+      service: "\\[([^\\]]+)\\]"
+  
+  api_response:
+    patterns:
+      - "🔴 RAW RESPONSE"
+    action: "api_response"
+    extract_data:
+      service: "\\[([^\\]]+)\\]"
+  
+  ai_interaction:
+    patterns:
+      - "🤖 AI INTERACTION"
+    action: "ai_interaction"
+  
+  email_action:
+    patterns:
+      - "📧 EMAIL DATA"
+    action: "email_action"
+
+# Define how to extract event IDs and metadata
+metadata_extraction:
+  event_id:
+    pattern: '"event_id":\\s*"([^"]+)"'
+  
+  json_metadata:
+    pattern: '\\{[^}]+\\}'
+    
+  duration:
+    pattern: 'Duration:\\s*([\\d.]+)s'
+
+# Define workflow node types for visualization
+node_types:
+  start:
+    label: "Start"
+    icon: "▶️"
+    color: "#10B981"
+    shape: "circle"
+  
+  end:
+    label: "End"
+    icon: "⏹️"
+    color: "#6B7280"
+    shape: "circle"
+  
+  step:
+    icon: "⚙️"
+    shape: "rectangle"
+    min_width: 200
+    max_width: 300
+  
+  event:
+    icon: "📅"
+    color: "#8B5CF6"
+    shape: "diamond"
+
+# Define status mappings
+status_mapping:
+  success:
+    color: "#10B981"
+    icon: "✅"
+    style: "border-green-500 bg-green-50"
+  
+  error:
+    color: "#EF4444"
+    icon: "❌"
+    style: "border-red-500 bg-red-50"
+  
+  warning:
+    color: "#F59E0B"
+    icon: "⚠️"
+    style: "border-yellow-500 bg-yellow-50"
+  
+  running:
+    color: "#3B82F6"
+    icon: "🔄"
+    style: "border-blue-500 bg-blue-50 animate-pulse"
+  
+  pending:
+    color: "#6B7280"
+    icon: "⏳"
+    style: "border-gray-500 bg-gray-50"
+
+# Define services for health monitoring
+services:
+  calendly:
+    name: "Calendly"
+    icon: "📅"
+    module_patterns:
+      - "calendly"
+    health_indicators:
+      healthy: "Connected|Success"
+      warning: "Warning|Slow"
+      error: "Error|Failed|Timeout"
+  
+  ai_service:
+    name: "AI Service"
+    icon: "🧠"
+    module_patterns:
+      - "ai_service"
+    health_indicators:
+      healthy: "Success|Completed"
+      warning: "Fallback|Timeout"
+      error: "Error|Failed"
+  
+  email_service:
+    name: "Email"
+    icon: "📧"
+    module_patterns:
+      - "email_service"
+    health_indicators:
+      healthy: "sent successfully|Success"
+      warning: "Warning|Retry"
+      error: "Error|Failed"
+
+# Define workflow-specific settings
+workflow_settings:
+  # How to determine workflow run types
+  run_type_extraction:
+    pattern: "run_id"
+    mappings:
+      "recent_events": "Recent Events Processing"
+      "single_event": "Single Event Processing"
+      "service_test": "Service Test"
+      "default": "Workflow Run"
+  
+  # Layout preferences
+  layout:
+    direction: "horizontal"  # horizontal | vertical
+    spacing:
+      horizontal: 350
+      vertical: 120
+    auto_layout: true
+  
+  # Real-time settings
+  real_time:
+    log_batch_size: 50
+    update_interval: 500  # ms
+    max_logs_display: 100
+
+# Define dashboard configuration
+dashboard:
+  title: "Calendly Workflow Dashboard"
+  subtitle: "Event Processing Pipeline"
+  
+  stats:
+    - name: "Total Runs"
+      field: "totalRuns"
+      icon: "📊"
+      color: "blue"
+    
+    - name: "Successful"
+      field: "successfulRuns"
+      icon: "✅"
+      color: "green"
+    
+    - name: "Failed"
+      field: "failedRuns"
+      icon: "❌"
+      color: "red"
+    
+    - name: "Avg Duration"
+      field: "averageDuration"
+      format: "{value}s"
+      icon: "⏱️"
+      color: "purple"
+
+# Log file locations to monitor
+log_sources:
+  - path: "../logs.txt"
+    type: "file"
+    encoding: "utf8"
+  
+  - path: "../app.log"
+    type: "file"
+    encoding: "utf8"
+    optional: true
+  
+  - path: "../workflow.log"
+    type: "file"
+    encoding: "utf8"
+    optional: true 

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import WorkflowVisualizer from '../components/WorkflowVisualizer';
 import ThemeSelector from '../components/ThemeSelector';
+import WorkflowSelector from '../components/WorkflowSelector';
 import { WorkflowGraph } from '../types/workflow';
 import { useTheme } from '../components/ThemeContext';
 import { useWorkflowSocket } from '../hooks/useWorkflowSocket';
@@ -12,6 +13,7 @@ export default function Home() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedNodeData, setSelectedNodeData] = useState<any>(null);
   const [loadingGraphFor, setLoadingGraphFor] = useState<string | null>(null);
+  const [workflowConfig, setWorkflowConfig] = useState<any>(null);
   const { theme: currentTheme } = useTheme();
   
   // Use real data from the server
@@ -25,6 +27,20 @@ export default function Home() {
     refreshDashboard
   } = useWorkflowSocket();
 
+  // Fetch workflow configuration
+  useEffect(() => {
+    const fetchWorkflowConfig = async () => {
+      try {
+        const response = await fetch('http://localhost:8080/api/workflows');
+        const data = await response.json();
+        setWorkflowConfig(data);
+      } catch (error) {
+        console.error('Failed to fetch workflow config:', error);
+      }
+    };
+    fetchWorkflowConfig();
+  }, []);
+
   const handleNodeSelect = (nodeId: string, nodeData: any) => {
     setSelectedNode(nodeId);
     setSelectedNodeData(nodeData);
@@ -36,6 +52,13 @@ export default function Home() {
     setActiveTab('live'); // Switch to live workflow tab
     // Clear loading state after a reasonable timeout
     setTimeout(() => setLoadingGraphFor(null), 3000);
+  };
+
+  const handleWorkflowChange = () => {
+    // Refresh workflow config after switching
+    setTimeout(() => {
+      window.location.reload();
+    }, 1000);
   };
 
   const getStatusIcon = (status: string) => {
@@ -67,7 +90,7 @@ export default function Home() {
                     node server/index.js
                   </div>
                   <p className={`text-sm ${currentTheme.dashboard.cards.text} mt-2 opacity-75`}>
-                    The server should start on port 8080 and show "🚀 Workflow Visualization Server running"
+                    The server should start on port 8080 and show "🚀 Generic Workflow Visualization Server running"
                   </p>
                 </div>
               )}
@@ -91,7 +114,11 @@ export default function Home() {
     );
   }
 
-  const { stats, serviceStatus, recentRuns } = dashboardData;
+  const { stats, serviceStatus, recentRuns, workflowConfig: serverWorkflowConfig } = dashboardData;
+  const currentWorkflowConfig = workflowConfig || { schema: serverWorkflowConfig };
+  const schema = currentWorkflowConfig?.schema;
+  const dashboardConfig = schema?.dashboard || {};
+  const services = schema?.services || {};
 
   return (
     <div className={`min-h-screen ${currentTheme.dashboard.background}`}>
@@ -101,9 +128,13 @@ export default function Home() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className={`text-2xl font-bold ${currentTheme.dashboard.header.title} flex items-center gap-3`}>
-                🚀 <span className="bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">Workflow Visualization Dashboard</span>
+                🚀 <span className="bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">
+                  {dashboardConfig.title || 'Workflow Visualization Dashboard'}
+                </span>
               </h1>
-              <p className={`${currentTheme.dashboard.header.subtitle} mt-1`}>Calendly Event Processing Pipeline</p>
+              <p className={`${currentTheme.dashboard.header.subtitle} mt-1`}>
+                {dashboardConfig.subtitle || 'Real-time Pipeline Monitoring'}
+              </p>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
@@ -125,9 +156,15 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Workflow Selector */}
+      <div className="px-6 py-4">
+        <WorkflowSelector onWorkflowChange={handleWorkflowChange} />
+      </div>
+
       {/* Service Status Cards */}
-      <div className="px-6 py-6">
+      <div className="px-6 py-2">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          {/* Backend Status */}
           <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -141,62 +178,30 @@ export default function Home() {
             </p>
           </div>
 
-          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <span>📅</span>
-                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Calendly</span>
+          {/* Dynamic Service Status Cards */}
+          {Object.entries(services).map(([serviceKey, serviceConfig]: [string, any]) => (
+            <div 
+              key={serviceKey}
+              className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span>{serviceConfig.icon || '⚙️'}</span>
+                  <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>{serviceConfig.name}</span>
+                </div>
+                <div className={`w-3 h-3 rounded-full ${
+                  serviceStatus[serviceKey] === 'healthy' ? 'bg-emerald-400' : 
+                  serviceStatus[serviceKey] === 'warning' ? 'bg-amber-400' : 'bg-red-400'
+                } shadow-lg`}></div>
               </div>
-              <div className={`w-3 h-3 rounded-full ${
-                serviceStatus.calendly === 'healthy' ? 'bg-emerald-400' : 
-                serviceStatus.calendly === 'warning' ? 'bg-amber-400' : 'bg-red-400'
-              } shadow-lg`}></div>
+              <p className={`text-sm mt-1 font-medium ${
+                serviceStatus[serviceKey] === 'healthy' ? 'text-emerald-300' : 
+                serviceStatus[serviceKey] === 'warning' ? 'text-amber-300' : 'text-red-300'
+              }`}>
+                {serviceStatus[serviceKey]?.charAt(0).toUpperCase() + serviceStatus[serviceKey]?.slice(1) || 'Unknown'}
+              </p>
             </div>
-            <p className={`text-sm mt-1 font-medium ${
-              serviceStatus.calendly === 'healthy' ? 'text-emerald-300' : 
-              serviceStatus.calendly === 'warning' ? 'text-amber-300' : 'text-red-300'
-            }`}>
-              {serviceStatus.calendly.charAt(0).toUpperCase() + serviceStatus.calendly.slice(1)}
-            </p>
-          </div>
-
-          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 hover:shadow-amber-400/20 hover:shadow-lg transition-all`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <span>🧠</span>
-                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>AI Service</span>
-              </div>
-              <div className={`w-3 h-3 rounded-full ${
-                serviceStatus.ai === 'healthy' ? 'bg-emerald-400' : 
-                serviceStatus.ai === 'warning' ? 'bg-amber-400' : 'bg-red-400'
-              } shadow-lg`}></div>
-            </div>
-            <p className={`text-sm mt-1 font-medium ${
-              serviceStatus.ai === 'healthy' ? 'text-emerald-300' : 
-              serviceStatus.ai === 'warning' ? 'text-amber-300' : 'text-red-300'
-            }`}>
-              {serviceStatus.ai.charAt(0).toUpperCase() + serviceStatus.ai.slice(1)}
-            </p>
-          </div>
-
-          <div className={`${currentTheme.dashboard.cards.background} rounded-xl ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-4 ${currentTheme.dashboard.cards.hover} transition-all`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <span>📧</span>
-                <span className={`font-semibold ${currentTheme.dashboard.cards.text}`}>Email</span>
-              </div>
-              <div className={`w-3 h-3 rounded-full ${
-                serviceStatus.email === 'healthy' ? 'bg-emerald-400' : 
-                serviceStatus.email === 'warning' ? 'bg-amber-400' : 'bg-red-400'
-              } shadow-lg`}></div>
-            </div>
-            <p className={`text-sm mt-1 font-medium ${
-              serviceStatus.email === 'healthy' ? 'text-emerald-300' : 
-              serviceStatus.email === 'warning' ? 'text-amber-300' : 'text-red-300'
-            }`}>
-              {serviceStatus.email.charAt(0).toUpperCase() + serviceStatus.email.slice(1)}
-            </p>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -426,22 +431,55 @@ export default function Home() {
         <div className={`${currentTheme.dashboard.cards.background} rounded-lg ${currentTheme.dashboard.cards.shadow} ${currentTheme.dashboard.cards.border} p-6`}>
           <h3 className={`text-lg font-bold mb-4 ${currentTheme.dashboard.cards.text}`}>Statistics</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="text-center">
-              <div className="text-3xl font-bold text-blue-600">{stats.totalRuns}</div>
-              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Total Runs</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-green-600">{stats.successfulRuns}</div>
-              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Successful</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-red-600">{stats.failedRuns}</div>
-              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Failed</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-purple-600">{stats.averageDuration.toFixed(2)}s</div>
-              <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Avg Duration</div>
-            </div>
+            {dashboardConfig.stats ? (
+              // Use schema-defined stats
+              dashboardConfig.stats.map((statConfig: any, index: number) => {
+                const value = stats[statConfig.field];
+                const formattedValue = statConfig.format 
+                  ? statConfig.format.replace('{value}', value?.toFixed?.(2) || value || 0)
+                  : value || 0;
+                
+                const colorClasses = {
+                  blue: 'text-blue-600',
+                  green: 'text-green-600', 
+                  red: 'text-red-600',
+                  purple: 'text-purple-600',
+                  yellow: 'text-yellow-600',
+                  cyan: 'text-cyan-600'
+                };
+                
+                return (
+                  <div key={index} className="text-center">
+                    <div className={`text-3xl font-bold ${colorClasses[statConfig.color as keyof typeof colorClasses] || 'text-blue-600'}`}>
+                      {statConfig.icon} {formattedValue}
+                    </div>
+                    <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>
+                      {statConfig.name}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              // Fallback to default stats
+              <>
+                <div className="text-center">
+                  <div className="text-3xl font-bold text-blue-600">{stats.totalRuns}</div>
+                  <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Total Runs</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-3xl font-bold text-green-600">{stats.successfulRuns}</div>
+                  <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Successful</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-3xl font-bold text-red-600">{stats.failedRuns}</div>
+                  <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Failed</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-3xl font-bold text-purple-600">{stats.averageDuration.toFixed(2)}s</div>
+                  <div className={`text-sm ${currentTheme.dashboard.cards.text} font-medium`}>Avg Duration</div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -1,0 +1,26 @@
+{
+  "current_workflow": "calendly-workflow",
+  "available_workflows": {
+    "calendly-workflow": {
+      "name": "Calendly Event Processing",
+      "schema_path": "./schemas/calendly-workflow.yaml",
+      "description": "Visualizes Calendly event processing workflows with AI and email integration"
+    },
+    "data-pipeline": {
+      "name": "Data Pipeline Processing",
+      "schema_path": "./schemas/data-pipeline.yaml",
+      "description": "Visualizes ETL data pipeline workflows"
+    }
+  },
+  "server": {
+    "port": 8080,
+    "cors_origin": "http://localhost:3000",
+    "log_update_interval": 500,
+    "max_log_history": 1000
+  },
+  "ui": {
+    "auto_refresh": true,
+    "refresh_interval": 5000,
+    "default_theme": "dark"
+  }
+} 
