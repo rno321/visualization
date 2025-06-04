@@ -14,6 +14,8 @@ import {
   ConnectionMode,
   Panel,
   MiniMap,
+  Handle,
+  Position,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { WorkflowGraph } from '../types/workflow';
@@ -58,6 +60,28 @@ const StepNode = memo(({ data }: { data: any }) => {
 
   return (
     <div className={`px-4 py-3 rounded-xl border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px]`}>
+      {/* Connection handles */}
+      <Handle 
+        type="target" 
+        position={Position.Left}
+        style={{
+          background: themeKey === 'light' ? '#D1D5DB' : '#6B7280',
+          border: `2px solid ${themeKey === 'light' ? '#9CA3AF' : '#4B5563'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      <Handle 
+        type="source" 
+        position={Position.Right}
+        style={{
+          background: themeKey === 'light' ? '#D1D5DB' : '#6B7280',
+          border: `2px solid ${themeKey === 'light' ? '#9CA3AF' : '#4B5563'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      
       <div className="flex items-center gap-2 mb-2">
         {getStatusIcon(data.status)}
         <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
@@ -92,10 +116,32 @@ const StepNode = memo(({ data }: { data: any }) => {
 });
 
 const EventNode = memo(({ data }: { data: any }) => {
-  const { theme: currentTheme } = useTheme();
+  const { theme: currentTheme, currentTheme: themeKey } = useTheme();
   
   return (
     <div className={`px-4 py-3 rounded-lg border-2 border-purple-500 ${currentTheme.workflow.nodes.default} min-w-[150px]`}>
+      {/* Connection handles */}
+      <Handle 
+        type="target" 
+        position={Position.Left}
+        style={{
+          background: themeKey === 'light' ? '#D1D5DB' : '#6B7280',
+          border: `2px solid ${themeKey === 'light' ? '#9CA3AF' : '#4B5563'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      <Handle 
+        type="source" 
+        position={Position.Right}
+        style={{
+          background: themeKey === 'light' ? '#D1D5DB' : '#6B7280',
+          border: `2px solid ${themeKey === 'light' ? '#9CA3AF' : '#4B5563'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      
       <div className="flex items-center gap-2 mb-2">
         <Circle className="w-4 h-4 text-purple-500" />
         <span className={`font-medium text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
@@ -110,10 +156,22 @@ const EventNode = memo(({ data }: { data: any }) => {
 });
 
 const StartNode = memo(({ data }: { data: any }) => {
-  const { theme: currentTheme } = useTheme();
+  const { theme: currentTheme, currentTheme: themeKey } = useTheme();
   
   return (
     <div className={`px-4 py-2 rounded-full border-2 ${currentTheme.workflow.nodes.success}`}>
+      {/* Connection handle - only source for start node */}
+      <Handle 
+        type="source" 
+        position={Position.Right}
+        style={{
+          background: themeKey === 'light' ? '#10B981' : '#10B981',
+          border: `2px solid ${themeKey === 'light' ? '#059669' : '#047857'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      
       <div className="flex items-center gap-2">
         <Play className="w-4 h-4 text-emerald-400" />
         <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
@@ -123,7 +181,7 @@ const StartNode = memo(({ data }: { data: any }) => {
 });
 
 const EndNode = memo(({ data }: { data: any }) => {
-  const { theme: currentTheme } = useTheme();
+  const { theme: currentTheme, currentTheme: themeKey } = useTheme();
   
   const getEndIcon = () => {
     switch (data.status) {
@@ -149,6 +207,18 @@ const EndNode = memo(({ data }: { data: any }) => {
 
   return (
     <div className={`px-4 py-2 rounded-full border-2 ${getEndColor()}`}>
+      {/* Connection handle - only target for end node */}
+      <Handle 
+        type="target" 
+        position={Position.Left}
+        style={{
+          background: themeKey === 'light' ? '#10B981' : '#10B981',
+          border: `2px solid ${themeKey === 'light' ? '#059669' : '#047857'}`,
+          width: 8,
+          height: 8
+        }}
+      />
+      
       <div className="flex items-center gap-2">
         {getEndIcon()}
         <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
@@ -206,45 +276,26 @@ const WorkflowVisualizer = memo(function WorkflowVisualizer({
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      type: 'default', // Force default type
-      animated: true,
+      type: 'straight', // Try straight edges
+      animated: false, // Remove animation for cleaner look
       style: {
-        stroke: '#10B981', // Bright green
-        strokeWidth: 4,
+        stroke: themeKey === 'light' ? '#6B7280' : '#9CA3AF', // Gray color for light theme
+        strokeWidth: 2, // Thinner, more subtle
         strokeDasharray: '0', // Solid line
         ...edge.style
       },
       markerEnd: {
         type: 'arrowclosed',
-        color: '#10B981', // Bright green arrow
-        strokeWidth: 4,
-        width: 20,
-        height: 20,
+        color: themeKey === 'light' ? '#6B7280' : '#9CA3AF', // Match edge color
+        strokeWidth: 2,
+        width: 12, // Smaller arrow
+        height: 12,
       },
-      label: edge.label,
-      labelStyle: { 
-        fontSize: 12, 
-        fontWeight: 600,
-        fill: '#374151',
-        background: '#ffffff',
-        padding: '4px',
-        borderRadius: '4px'
-      },
-      labelBgStyle: { 
-        fill: '#ffffff', 
-        fillOpacity: 1,
-        rx: 4,
-        ry: 4,
-        stroke: '#10B981',
-        strokeWidth: 1
-      }
+      // Remove debug labels for cleaner look
+      label: undefined,
+      labelStyle: undefined,
+      labelBgStyle: undefined
     }));
-
-    console.log('Processing graph:', { 
-      nodeCount: flowNodes.length, 
-      edgeCount: flowEdges.length,
-      edges: flowEdges 
-    });
 
     return { nodes: flowNodes, edges: flowEdges };
   }, [graph, selectedNode, themeKey]);
@@ -253,7 +304,6 @@ const WorkflowVisualizer = memo(function WorkflowVisualizer({
   useEffect(() => {
     setNodes(processedGraph.nodes);
     setEdges(processedGraph.edges);
-    console.log('Setting edges:', processedGraph.edges);
   }, [processedGraph, setNodes, setEdges]);
 
   const onConnect = useCallback(
@@ -309,26 +359,24 @@ const WorkflowVisualizer = memo(function WorkflowVisualizer({
         attributionPosition="bottom-left"
         className={currentTheme.workflow.background}
         colorMode={colorMode}
-        // Performance optimizations
+        // Essential configurations only
         selectNodesOnDrag={false}
         deleteKeyCode={null}
-        // Force edge rendering
-        edgesUpdatable={false}
         nodesDraggable={true}
         nodesConnectable={false}
-        elementsSelectable={true}
-        // Ensure edges are visible
+        // Ensure edges are visible with default options
         defaultEdgeOptions={{
-          type: 'default',
-          animated: true,
+          type: 'straight',
+          animated: false,
           style: { 
-            stroke: '#10B981', 
-            strokeWidth: 4,
-            strokeDasharray: '0'
+            stroke: themeKey === 'light' ? '#6B7280' : '#9CA3AF', 
+            strokeWidth: 2
           },
           markerEnd: { 
             type: 'arrowclosed', 
-            color: '#10B981'
+            color: themeKey === 'light' ? '#6B7280' : '#9CA3AF',
+            width: 12,
+            height: 12
           }
         }}
       >
