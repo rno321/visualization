@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo, memo } from 'react';
 import {
   ReactFlow,
   Node,
@@ -16,12 +16,12 @@ import {
   MiniMap,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { WorkflowGraph, FlowNode, FlowEdge, WorkflowStep, LogEntry } from '../types/workflow';
+import { WorkflowGraph } from '../types/workflow';
 import { Play, Pause, Clock, AlertTriangle, CheckCircle2, Circle, Eye } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 
-// Custom Node Components
-const StepNode = ({ data }: { data: any }) => {
+// Memoize custom node components to prevent unnecessary re-renders
+const StepNode = memo(({ data }: { data: any }) => {
   const { theme: currentTheme, currentTheme: themeKey } = useTheme();
   
   const getStatusIcon = (status: string) => {
@@ -33,7 +33,8 @@ const StepNode = ({ data }: { data: any }) => {
       case 'warning':
         return <AlertTriangle className="w-4 h-4 text-yellow-500" />;
       case 'running':
-        return <Play className="w-4 h-4 text-blue-500 animate-pulse" />;
+        // Remove continuous animation for better performance
+        return <Play className="w-4 h-4 text-blue-500" />;
       default:
         return <Circle className="w-4 h-4 text-gray-400" />;
     }
@@ -48,14 +49,15 @@ const StepNode = ({ data }: { data: any }) => {
       case 'warning':
         return currentTheme.workflow.nodes.warning;
       case 'running':
-        return currentTheme.workflow.nodes.running;
+        // Remove animated pulse for better performance
+        return currentTheme.workflow.nodes.running.replace('animate-pulse', '');
       default:
         return currentTheme.workflow.nodes.default;
     }
   };
 
   return (
-    <div className={`px-4 py-3 rounded-xl border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px] backdrop-blur-sm`}>
+    <div className={`px-4 py-3 rounded-xl border-2 ${getStatusColor(data.status)} min-w-[200px] max-w-[300px]`}>
       <div className="flex items-center gap-2 mb-2">
         {getStatusIcon(data.status)}
         <span className={`font-semibold text-sm ${currentTheme.workflow.text.primary}`}>{data.label}</span>
@@ -87,9 +89,9 @@ const StepNode = ({ data }: { data: any }) => {
       </div>
     </div>
   );
-};
+});
 
-const EventNode = ({ data }: { data: any }) => {
+const EventNode = memo(({ data }: { data: any }) => {
   const { theme: currentTheme } = useTheme();
   
   return (
@@ -105,9 +107,9 @@ const EventNode = ({ data }: { data: any }) => {
       )}
     </div>
   );
-};
+});
 
-const StartNode = ({ data }: { data: any }) => {
+const StartNode = memo(({ data }: { data: any }) => {
   const { theme: currentTheme } = useTheme();
   
   return (
@@ -118,9 +120,9 @@ const StartNode = ({ data }: { data: any }) => {
       </div>
     </div>
   );
-};
+});
 
-const EndNode = ({ data }: { data: any }) => {
+const EndNode = memo(({ data }: { data: any }) => {
   const { theme: currentTheme } = useTheme();
   
   const getEndIcon = () => {
@@ -153,8 +155,9 @@ const EndNode = ({ data }: { data: any }) => {
       </div>
     </div>
   );
-};
+});
 
+// Memoize node types to prevent recreation
 const nodeTypes = {
   step: StepNode,
   event: EventNode,
@@ -169,7 +172,7 @@ interface WorkflowVisualizerProps {
   className?: string;
 }
 
-export default function WorkflowVisualizer({ 
+const WorkflowVisualizer = memo(function WorkflowVisualizer({ 
   graph, 
   selectedNode, 
   onNodeSelect,
@@ -180,9 +183,9 @@ export default function WorkflowVisualizer({
   const [isAutoLayoutEnabled, setIsAutoLayoutEnabled] = useState(true);
   const { theme: currentTheme, currentTheme: themeKey } = useTheme();
 
-  // Convert graph data to React Flow format
-  useEffect(() => {
-    if (!graph) return;
+  // Memoize graph processing to prevent unnecessary recalculations
+  const processedGraph = useMemo(() => {
+    if (!graph) return { nodes: [], edges: [] };
 
     const flowNodes: Node[] = graph.nodes.map(node => ({
       id: node.id,
@@ -203,17 +206,55 @@ export default function WorkflowVisualizer({
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      type: edge.type,
-      animated: edge.animated,
-      style: edge.style,
+      type: 'default', // Force default type
+      animated: true,
+      style: {
+        stroke: '#10B981', // Bright green
+        strokeWidth: 4,
+        strokeDasharray: '0', // Solid line
+        ...edge.style
+      },
+      markerEnd: {
+        type: 'arrowclosed',
+        color: '#10B981', // Bright green arrow
+        strokeWidth: 4,
+        width: 20,
+        height: 20,
+      },
       label: edge.label,
-      labelStyle: { fontSize: 12, fontWeight: 600 },
-      labelBgStyle: { fill: '#ffffff', fillOpacity: 0.8 }
+      labelStyle: { 
+        fontSize: 12, 
+        fontWeight: 600,
+        fill: '#374151',
+        background: '#ffffff',
+        padding: '4px',
+        borderRadius: '4px'
+      },
+      labelBgStyle: { 
+        fill: '#ffffff', 
+        fillOpacity: 1,
+        rx: 4,
+        ry: 4,
+        stroke: '#10B981',
+        strokeWidth: 1
+      }
     }));
 
-    setNodes(flowNodes);
-    setEdges(flowEdges);
-  }, [graph, selectedNode]);
+    console.log('Processing graph:', { 
+      nodeCount: flowNodes.length, 
+      edgeCount: flowEdges.length,
+      edges: flowEdges 
+    });
+
+    return { nodes: flowNodes, edges: flowEdges };
+  }, [graph, selectedNode, themeKey]);
+
+  // Only update when processed graph changes
+  useEffect(() => {
+    setNodes(processedGraph.nodes);
+    setEdges(processedGraph.edges);
+    console.log('Setting edges:', processedGraph.edges);
+  }, [processedGraph, setNodes, setEdges]);
 
   const onConnect = useCallback(
     (params: Connection) => setEdges((eds) => addEdge(params, eds)),
@@ -268,6 +309,28 @@ export default function WorkflowVisualizer({
         attributionPosition="bottom-left"
         className={currentTheme.workflow.background}
         colorMode={colorMode}
+        // Performance optimizations
+        selectNodesOnDrag={false}
+        deleteKeyCode={null}
+        // Force edge rendering
+        edgesUpdatable={false}
+        nodesDraggable={true}
+        nodesConnectable={false}
+        elementsSelectable={true}
+        // Ensure edges are visible
+        defaultEdgeOptions={{
+          type: 'default',
+          animated: true,
+          style: { 
+            stroke: '#10B981', 
+            strokeWidth: 4,
+            strokeDasharray: '0'
+          },
+          markerEnd: { 
+            type: 'arrowclosed', 
+            color: '#10B981'
+          }
+        }}
       >
         <Background 
           color={currentTheme.workflow.gridColor} 
@@ -291,10 +354,11 @@ export default function WorkflowVisualizer({
           nodeStrokeWidth={2}
         />
 
-        <Panel position="top-right" className={`${currentTheme.workflow.panel.background} p-4 rounded-lg shadow-xl ${currentTheme.workflow.panel.border} backdrop-blur-sm`}>
+        <Panel position="top-right" className={`${currentTheme.workflow.panel.background} p-4 rounded-lg shadow-xl ${currentTheme.workflow.panel.border}`}>
           <div className="space-y-3">
             <h3 className={`text-sm font-bold ${currentTheme.workflow.text.primary} flex items-center gap-2`}>
-              <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+              {/* Remove pulsing animation for better performance */}
+              <div className="w-2 h-2 bg-cyan-400 rounded-full"></div>
               Workflow Status
             </h3>
             {graph?.run && (
@@ -330,4 +394,6 @@ export default function WorkflowVisualizer({
       </ReactFlow>
     </div>
   );
-} 
+});
+
+export default WorkflowVisualizer; 

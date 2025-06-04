@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "@xyflow/react/dist/style.css";
 import { CURRENT_THEME } from "../types/themes";
 import { ThemeProvider } from "../components/ThemeContext";
 
