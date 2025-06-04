@@ -4,10 +4,7 @@ import React, { useState } from 'react';
 import WorkflowVisualizer from '../components/WorkflowVisualizer';
 import ThemeSelector from '../components/ThemeSelector';
 import { WorkflowGraph } from '../types/workflow';
-import { themes, CURRENT_THEME } from '../types/themes';
-
-// Get current theme
-const currentTheme = themes[CURRENT_THEME];
+import { useTheme } from '../components/ThemeContext';
 
 // Mock data for testing
 const mockGraph: WorkflowGraph = {
@@ -143,16 +140,11 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('live');
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedNodeData, setSelectedNodeData] = useState<any>(null);
+  const { theme: currentTheme } = useTheme();
 
   const handleNodeSelect = (nodeId: string, nodeData: any) => {
     setSelectedNode(nodeId);
     setSelectedNodeData(nodeData);
-  };
-
-  const handleThemeChange = (themeKey: string) => {
-    // Note: To actually change the theme, you would need to update the CURRENT_THEME
-    // in the themes.ts file or implement a global theme context
-    console.log('Selected theme:', themeKey);
   };
 
   const getStatusIcon = (status: string) => {
@@ -181,7 +173,7 @@ export default function Home() {
                 <span className={`w-2 h-2 ${currentTheme.dashboard.header.connectionDot} rounded-full`}></span>
                 <span className={`text-sm ${currentTheme.dashboard.header.connectionText} font-medium`}>Connected</span>
               </div>
-              <ThemeSelector onThemeChange={handleThemeChange} />
+              <ThemeSelector />
               <button className={`flex items-center space-x-2 px-4 py-2 ${currentTheme.dashboard.header.button} rounded-lg ${currentTheme.dashboard.header.buttonHover} font-medium shadow-lg shadow-cyan-500/20 transition-all`}>
                 <span>🔄</span>
                 <span>Refresh</span>

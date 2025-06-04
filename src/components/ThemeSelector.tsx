@@ -1,27 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
-import { themes, CURRENT_THEME } from '../types/themes';
+import { themes } from '../types/themes';
+import { useTheme } from './ThemeContext';
 import { Palette, ChevronDown } from 'lucide-react';
 
 interface ThemeSelectorProps {
-  onThemeChange?: (themeKey: string) => void;
   className?: string;
 }
 
-export default function ThemeSelector({ onThemeChange, className = '' }: ThemeSelectorProps) {
+export default function ThemeSelector({ className = '' }: ThemeSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState(CURRENT_THEME);
+  const { currentTheme, setTheme, theme: currentThemeConfig } = useTheme();
 
   const handleThemeSelect = (themeKey: string) => {
-    setCurrentTheme(themeKey);
+    setTheme(themeKey as keyof typeof themes);
     setIsOpen(false);
-    if (onThemeChange) {
-      onThemeChange(themeKey);
-    }
   };
-
-  const currentThemeConfig = themes[currentTheme];
 
   return (
     <div className={`relative ${className}`}>

@@ -18,13 +18,12 @@ import {
 import '@xyflow/react/dist/style.css';
 import { WorkflowGraph, FlowNode, FlowEdge, WorkflowStep, LogEntry } from '../types/workflow';
 import { Play, Pause, Clock, AlertTriangle, CheckCircle2, Circle, Eye } from 'lucide-react';
-import { themes, CURRENT_THEME } from '../types/themes';
-
-// Get current theme
-const currentTheme = themes[CURRENT_THEME];
+import { useTheme } from './ThemeContext';
 
 // Custom Node Components
 const StepNode = ({ data }: { data: any }) => {
+  const { theme: currentTheme, currentTheme: themeKey } = useTheme();
+  
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'success':
@@ -91,6 +90,8 @@ const StepNode = ({ data }: { data: any }) => {
 };
 
 const EventNode = ({ data }: { data: any }) => {
+  const { theme: currentTheme } = useTheme();
+  
   return (
     <div className={`px-4 py-3 rounded-lg border-2 border-purple-500 ${currentTheme.workflow.nodes.default} min-w-[150px]`}>
       <div className="flex items-center gap-2 mb-2">
@@ -107,6 +108,8 @@ const EventNode = ({ data }: { data: any }) => {
 };
 
 const StartNode = ({ data }: { data: any }) => {
+  const { theme: currentTheme } = useTheme();
+  
   return (
     <div className={`px-4 py-2 rounded-full border-2 ${currentTheme.workflow.nodes.success}`}>
       <div className="flex items-center gap-2">
@@ -118,6 +121,8 @@ const StartNode = ({ data }: { data: any }) => {
 };
 
 const EndNode = ({ data }: { data: any }) => {
+  const { theme: currentTheme } = useTheme();
+  
   const getEndIcon = () => {
     switch (data.status) {
       case 'success':
@@ -173,6 +178,7 @@ export default function WorkflowVisualizer({
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [isAutoLayoutEnabled, setIsAutoLayoutEnabled] = useState(true);
+  const { theme: currentTheme, currentTheme: themeKey } = useTheme();
 
   // Convert graph data to React Flow format
   useEffect(() => {
@@ -243,8 +249,8 @@ export default function WorkflowVisualizer({
 
   // Determine React Flow color mode based on current theme
   const colorMode = useMemo(() => {
-    return CURRENT_THEME === 'light' ? 'light' : 'dark';
-  }, []);
+    return themeKey === 'light' ? 'light' : 'dark';
+  }, [themeKey]);
 
   return (
     <div className={`h-full w-full relative ${className}`}>
