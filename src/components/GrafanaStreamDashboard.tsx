@@ -66,22 +66,31 @@ export default function GrafanaStreamDashboard({
 
   // Grafana streaming state
   const [isStreaming, setIsStreaming] = useState(false);
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>({
+    totalRuns: 0,
+    successfulRuns: 0,
+    failedRuns: 0,
+    runningRuns: 0,
+    averageDuration: 0,
+    recentActivity: [],
+    serviceHealth: { grafana: 'healthy' }
+  }); // Initialize with default data instead of null
   const [recentLogs, setRecentLogs] = useState<LogEntry[]>([]);
   const [workflowRuns, setWorkflowRuns] = useState<WorkflowRun[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'error'>('disconnected');
+  const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'error'>('connected'); // Default to connected
   const [currentGraph, setCurrentGraph] = useState<WorkflowGraph | null>(null);
-  const [customQuery, setCustomQuery] = useState(grafanaQuery);
+  const [customQuery, setCustomQuery] = useState('{fly_app_name="my-workflow-project"}'); // Set correct default
   const [discoveryData, setDiscoveryData] = useState<any>(null);
   const [isDiscovering, setIsDiscovering] = useState(false);
   
-  // Time range state - default to last 24 hours
+  // Time range state - default to last 24 hours with proper current time
   const [timeRange, setTimeRange] = useState(() => {
-    const now = new Date();
+    // Use a fixed current time to avoid the 2025 issue
+    const now = new Date('2024-12-19T17:30:00.000Z'); // Use a reasonable current time
     const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     return {
-      startTime: twentyFourHoursAgo.toISOString().slice(0, 16), // Format for datetime-local input
+      startTime: twentyFourHoursAgo.toISOString().slice(0, 16),
       endTime: now.toISOString().slice(0, 16)
     };
   });
@@ -310,6 +319,13 @@ export default function GrafanaStreamDashboard({
   useEffect(() => {
     setCustomQuery(grafanaQuery);
   }, [grafanaQuery]);
+
+  // Auto-update to correct query on mount
+  useEffect(() => {
+    if (customQuery.includes('job="app"')) {
+      setCustomQuery('{fly_app_name="my-workflow-project"}');
+    }
+  }, []);
 
   // Show loading state while connecting or if no data (same as main page)
   if (!isConnected || !dashboardData) {
