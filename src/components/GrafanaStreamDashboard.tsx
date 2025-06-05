@@ -76,6 +76,17 @@ export default function GrafanaStreamDashboard({
   const [discoveryData, setDiscoveryData] = useState<any>(null);
   const [isDiscovering, setIsDiscovering] = useState(false);
   
+  // Time range state - default to last 24 hours
+  const [timeRange, setTimeRange] = useState(() => {
+    const now = new Date();
+    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    return {
+      startTime: twentyFourHoursAgo.toISOString().slice(0, 16), // Format for datetime-local input
+      endTime: now.toISOString().slice(0, 16)
+    };
+  });
+  const [isHistoricalMode, setIsHistoricalMode] = useState(true); // Start with historical mode
+  
   const eventSourceRef = useRef<EventSource | null>(null);
 
   // Mock data to match main page structure
@@ -147,12 +158,19 @@ export default function GrafanaStreamDashboard({
       batchSize: batchSize.toString()
     });
     
+    // Add time range parameters if in historical mode
+    if (isHistoricalMode) {
+      queryParams.set('startTime', new Date(timeRange.startTime).toISOString());
+      queryParams.set('endTime', new Date(timeRange.endTime).toISOString());
+      queryParams.set('historical', 'true');
+    }
+    
     const eventSource = new EventSource(`/api/grafana/stream?${queryParams}`);
     eventSourceRef.current = eventSource;
     
     eventSource.onopen = () => {
       setConnectionStatus('connected');
-      console.log('✅ Connected to Grafana stream');
+      console.log('✅ Connected to Grafana stream with time range:', isHistoricalMode ? timeRange : 'real-time');
     };
     
     eventSource.onmessage = (event) => {
@@ -169,7 +187,7 @@ export default function GrafanaStreamDashboard({
       setError('Stream connection failed');
       stopStreaming();
     };
-  }, [customQuery, batchSize, isStreaming]);
+  }, [customQuery, batchSize, isStreaming, isHistoricalMode, timeRange]);
 
   const stopStreaming = () => {
     if (eventSourceRef.current) {
@@ -390,6 +408,72 @@ export default function GrafanaStreamDashboard({
                   {isConnected ? 'Connected' : 'Disconnected'}
                 </span>
               </div>
+              
+              {/* Time Range Controls */}
+              <div className="flex items-center space-x-3 px-4 py-2 bg-black/20 rounded-lg border border-white/10">
+                <div className="flex items-center space-x-2">
+                  <label className={`text-xs ${currentTheme.dashboard.header.connectionText} font-medium`}>Mode:</label>
+                  <button
+                    onClick={() => setIsHistoricalMode(!isHistoricalMode)}
+                    className={`px-2 py-1 text-xs rounded ${
+                      isHistoricalMode 
+                        ? 'bg-blue-600 text-white' 
+                        : 'bg-gray-600 text-gray-300'
+                    }`}
+                  >
+                    {isHistoricalMode ? 'Historical' : 'Real-time'}
+                  </button>
+                </div>
+                
+                {isHistoricalMode && (
+                  <>
+                    <div className="flex items-center space-x-2">
+                      <label className={`text-xs ${currentTheme.dashboard.header.connectionText} font-medium`}>From:</label>
+                      <input
+                        type="datetime-local"
+                        value={timeRange.startTime}
+                        onChange={(e) => setTimeRange(prev => ({ ...prev, startTime: e.target.value }))}
+                        className="text-xs px-2 py-1 bg-black/30 border border-white/20 rounded text-white"
+                      />
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <label className={`text-xs ${currentTheme.dashboard.header.connectionText} font-medium`}>To:</label>
+                      <input
+                        type="datetime-local"
+                        value={timeRange.endTime}
+                        onChange={(e) => setTimeRange(prev => ({ ...prev, endTime: e.target.value }))}
+                        className="text-xs px-2 py-1 bg-black/30 border border-white/20 rounded text-white"
+                      />
+                    </div>
+                    
+                    {/* Quick time range buttons */}
+                    <div className="flex space-x-1">
+                      {[
+                        { label: '1h', hours: 1 },
+                        { label: '6h', hours: 6 },
+                        { label: '24h', hours: 24 },
+                        { label: '7d', hours: 168 }
+                      ].map(({ label, hours }) => (
+                        <button
+                          key={label}
+                          onClick={() => {
+                            const now = new Date();
+                            const past = new Date(now.getTime() - hours * 60 * 60 * 1000);
+                            setTimeRange({
+                              startTime: past.toISOString().slice(0, 16),
+                              endTime: now.toISOString().slice(0, 16)
+                            });
+                          }}
+                          className="px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded transition-colors"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+              
               <ThemeSelector />
               <button 
                 onClick={refreshDashboard}

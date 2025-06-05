@@ -117,7 +117,79 @@ export class GrafanaClient {
    * Query historical logs from Grafana
    */
   async queryLogs(query: string, startTime?: Date, endTime?: Date): Promise<string[]> {
+    // Try the datasource proxy approach first (works better with Grafana Cloud)
+    const proxyUrl = new URL(`${this.config.baseUrl}/api/datasources/proxy/uid/${this.config.datasourceUid}/loki/api/v1/query_range`);
+    
+    // For historical queries, use proper time range format
+    const now = new Date();
+    const from = startTime || new Date(now.getTime() - 24 * 60 * 60 * 1000); // Default to 24h ago
+    const to = endTime || now;
+    
+    // Add query parameters for Loki API
+    proxyUrl.searchParams.set('query', query);
+    proxyUrl.searchParams.set('start', Math.floor(from.getTime() / 1000).toString()); // Unix timestamp in seconds
+    proxyUrl.searchParams.set('end', Math.floor(to.getTime() / 1000).toString());
+    proxyUrl.searchParams.set('limit', '1000');
+
+    console.log('Trying Grafana proxy API:', proxyUrl.toString());
+
+    try {
+      const response = await fetch(proxyUrl.toString(), {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeaders()
+        }
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Grafana proxy API error response:', errorText);
+        
+        // Fallback to the original ds/query approach
+        return this.queryLogsDS(query, startTime, endTime);
+      }
+
+      const data = await response.json();
+      console.log('Grafana proxy response structure:', JSON.stringify(data, null, 2));
+      
+      const logs: string[] = [];
+
+      // Handle Loki response format
+      if (data.data && data.data.result) {
+        for (const stream of data.data.result) {
+          if (stream.values) {
+            for (const [timestamp, logLine] of stream.values) {
+              logs.push(logLine);
+            }
+          }
+        }
+      }
+
+      console.log(`Extracted ${logs.length} logs from Grafana proxy response`);
+      return logs.sort((a, b) => {
+        // Sort by timestamp if possible
+        const timestampA = this.extractTimestamp(a);
+        const timestampB = this.extractTimestamp(b);
+        return timestampA.getTime() - timestampB.getTime();
+      });
+
+    } catch (error) {
+      console.error('Grafana proxy API failed, trying fallback:', error);
+      return this.queryLogsDS(query, startTime, endTime);
+    }
+  }
+
+  /**
+   * Fallback method using the original ds/query approach
+   */
+  private async queryLogsDS(query: string, startTime?: Date, endTime?: Date): Promise<string[]> {
     const url = new URL(`${this.config.baseUrl}/api/ds/query`);
+    
+    // For historical queries, use proper time range format
+    const now = new Date();
+    const from = startTime || new Date(now.getTime() - 24 * 60 * 60 * 1000); // Default to 24h ago
+    const to = endTime || now;
     
     const queryBody = {
       queries: [{
@@ -128,15 +200,21 @@ export class GrafanaClient {
         expr: query,
         queryType: 'range',
         refId: 'A',
-        maxLines: 5000,
-        ...(startTime && endTime && {
-          range: {
-            from: startTime.toISOString(),
-            to: endTime.toISOString()
-          }
-        })
-      }]
+        maxLines: 1000,
+        // Use epoch timestamps in milliseconds for Grafana
+        range: {
+          from: from.getTime().toString(),
+          to: to.getTime().toString()
+        }
+      }],
+      // Add global time range for the query
+      range: {
+        from: from.toISOString(),
+        to: to.toISOString()
+      }
     };
+
+    console.log('Sending Grafana ds/query:', JSON.stringify(queryBody, null, 2));
 
     const response = await fetch(url.toString(), {
       method: 'POST',
@@ -148,11 +226,13 @@ export class GrafanaClient {
     });
 
     if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Grafana ds/query API error response:', errorText);
       throw new Error(`Grafana API error: ${response.status} ${response.statusText}`);
     }
 
     const data = await response.json();
-    console.log('Grafana response structure:', JSON.stringify(data, null, 2));
+    console.log('Grafana ds/query response structure:', JSON.stringify(data, null, 2));
     
     const logs: string[] = [];
 
@@ -174,6 +254,7 @@ export class GrafanaClient {
       }
     }
 
+    console.log(`Extracted ${logs.length} logs from Grafana ds/query response`);
     return logs.sort((a, b) => {
       // Sort by timestamp if possible
       const timestampA = this.extractTimestamp(a);
