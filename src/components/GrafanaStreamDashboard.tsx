@@ -86,8 +86,8 @@ export default function GrafanaStreamDashboard({
   
   // Time range state - default to last 24 hours with proper current time
   const [timeRange, setTimeRange] = useState(() => {
-    // Use a fixed current time to avoid the 2025 issue
-    const now = new Date('2024-12-19T17:30:00.000Z'); // Use a reasonable current time
+    // Use actual current time
+    const now = new Date();
     const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     return {
       startTime: twentyFourHoursAgo.toISOString().slice(0, 16),
@@ -326,76 +326,6 @@ export default function GrafanaStreamDashboard({
       setCustomQuery('{fly_app_name="my-workflow-project"}');
     }
   }, []);
-
-  // Show loading state while connecting or if no data (same as main page)
-  if (!isConnected || !dashboardData) {
-    return (
-      <div className={`min-h-screen ${currentTheme.dashboard.background} flex items-center justify-center`}>
-        <div className="text-center max-w-lg">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-500 mx-auto mb-4"></div>
-          <h2 className={`text-xl font-bold ${currentTheme.dashboard.cards.text} mb-2`}>
-            {error ? 'Connection Error' : 'Connecting to Grafana...'}
-          </h2>
-          {error && (
-            <div className="mb-6">
-              <p className="text-red-400 mb-3">{error}</p>
-              <div className={`${currentTheme.dashboard.cards.background} rounded-lg p-4 ${currentTheme.dashboard.cards.border} text-left`}>
-                <h3 className={`font-semibold ${currentTheme.dashboard.cards.text} mb-2`}>Grafana Connection:</h3>
-                <div className="bg-gray-900 rounded p-3 font-mono text-sm text-green-400">
-                  Query: {customQuery}<br/>
-                  Status: {connectionStatus}
-                </div>
-                <p className={`text-sm ${currentTheme.dashboard.cards.text} mt-2 opacity-75`}>
-                  The connection to Grafana should stream data automatically
-                </p>
-              </div>
-            </div>
-          )}
-          <div className="space-y-3">
-            <button 
-              onClick={refreshDashboard}
-              className={`px-6 py-3 ${currentTheme.dashboard.header.button} rounded-lg font-medium block w-full`}
-            >
-              {error ? 'Retry Connection' : 'Connecting...'}
-            </button>
-            <button
-              onClick={discoverData}
-              disabled={isDiscovering}
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium block w-full disabled:opacity-50"
-            >
-              {isDiscovering ? 'Discovering...' : 'Discover Available Data'}
-            </button>
-            <button
-              onClick={() => {
-                setCustomQuery('{fly_app_name="my-workflow-project"}');
-                refreshDashboard();
-              }}
-              className="px-6 py-3 bg-green-600 text-white rounded-lg font-medium block w-full"
-            >
-              🔧 Use Correct Filter (fly_app_name)
-            </button>
-            {discoveryData && (
-              <div className="mt-4 text-left">
-                <h4 className={`font-semibold ${currentTheme.dashboard.cards.text} mb-2`}>Discovery Results:</h4>
-                <div className="space-y-1 text-sm">
-                  {discoveryData.discovery?.slice(0, 3).map((result: any, index: number) => (
-                    <div key={index} className={`p-2 rounded ${result.success ? 'bg-green-900/20' : 'bg-red-900/20'}`}>
-                      <code className="text-xs">{result.query}</code>: {result.success ? `${result.logCount} logs` : 'Failed'}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {error && (
-              <p className="text-sm text-gray-400">
-                Make sure Grafana is accessible and has log data
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const schema = workflowConfig?.schema;
   const dashboardConfig = schema?.dashboard || {};

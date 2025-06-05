@@ -136,7 +136,7 @@ export async function GET(request: Request) {
             });
             
             sendEvent('logs_batch', [{
-              id: 'info-1',
+              id: `info-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
               timestamp: new Date().toISOString(),
               timestampIso: new Date().toISOString(),
               runId: 'info',
@@ -156,7 +156,7 @@ export async function GET(request: Request) {
               const timestamp = extractTimestampFromLog(logLine) || new Date();
               
               return {
-                id: `hist-${i + index}`,
+                id: `hist-${Date.now()}-${i + index}-${Math.random().toString(36).substr(2, 9)}`,
                 timestamp: timestamp.toISOString(),
                 timestampIso: timestamp.toISOString(),
                 runId: `historical-${Math.random().toString(36).substr(2, 9)}`,
@@ -215,7 +215,7 @@ export async function GET(request: Request) {
           
           // Send an informational log
           sendEvent('logs_batch', [{
-            id: 'error-1',
+            id: `error-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             timestamp: new Date().toISOString(),
             timestampIso: new Date().toISOString(),
             runId: 'error',
@@ -263,7 +263,7 @@ export async function GET(request: Request) {
               
               if (recentLogs.length > 0 && isActive) {
                 const processedLogs = recentLogs.slice(0, batchSize).map((logLine: string, index: number) => ({
-                  id: `live-${Date.now()}-${index}`,
+                  id: `live-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
                   timestamp: now.toISOString(),
                   timestampIso: now.toISOString(),
                   runId: `live-${Math.random().toString(36).substr(2, 9)}`,

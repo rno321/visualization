@@ -4,7 +4,7 @@ export default function GrafanaPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <GrafanaStreamDashboard 
-        grafanaQuery='{job="app"} |= "RUN:"'
+        grafanaQuery='{fly_app_name="my-workflow-project"}'
         batchSize={20}
         autoStart={true}
       />

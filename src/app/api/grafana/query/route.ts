@@ -39,16 +39,14 @@ export async function GET(request: Request) {
 
   try {
     if (discover) {
-      // Try to discover available labels and data
+      // Try to discover available labels and data - using correct filters only
       const discoveryQueries = [
-        '{fly_app_name="my-workflow-project"}', // User's specific app
+        '{fly_app_name="my-workflow-project"}', // User's specific app (main query)
         '{fly_app_name=~".+"}', // All fly apps
-        '{service=~".+"}', // All services
-        '{filename=~".+"}', // All filenames
-        '{level=~".+"}', // All log levels
         '{fly_app_name="my-workflow-project"} |= "RUN:"', // User's workflow runs
         '{fly_app_name="my-workflow-project"} |= "ERROR"', // Errors
         '{fly_app_name="my-workflow-project"} |= "INFO"', // Info logs
+        '{fly_app_name="my-workflow-project"} |= "DEBUG"', // Debug logs
       ];
 
       const results = [];
@@ -210,7 +208,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('❌ Error in POST query:', error);
     return Response.json(
-      { error: 'Failed to query logs', details: error.message }, 
+      { error: 'Failed to query logs', details: error instanceof Error ? error.message : 'Unknown error' }, 
       { status: 500 }
     );
   }
